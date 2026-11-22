@@ -1,0 +1,11 @@
+# Archiso build output
+/out/
+/work/
+
+# Generated files
+*.iso
+*.iso.sig
+*.img
+*.log
+*.tmp
+*.backup

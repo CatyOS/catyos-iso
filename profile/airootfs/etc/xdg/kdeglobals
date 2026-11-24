@@ -1,0 +1,16 @@
+[General]
+ColorScheme=BreezeDark
+Name=Breeze Dark
+shadeSortColumn=true
+
+[KDE]
+AnimationDurationFactor=1
+LookAndFeelPackage=org.kde.breezedark.desktop
+SingleClick=false
+WelcomeScreenSeen=true
+
+[Icons]
+Theme=breeze-dark
+
+[UiSettings]
+ColorScheme=BreezeDark

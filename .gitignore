@@ -9,3 +9,15 @@
 *.log
 *.tmp
 *.backup
+
+# Personal debug files
+file_list.txt
+
+# Distrobox/podman caches
+.cache/
+
+# ISO checksums
+*.iso.sha512
+
+# macOS metadata (if the repo is ever opened on macOS)
+.DS_Store

@@ -116,7 +116,7 @@ usb_modeswitch
 usbmuxd
 usbutils
 vim
-virtualbox-guest-utils-nox
+virtualbox-guest-utils
 vpnc
 wireless-regdb
 wireless_tools
@@ -160,3 +160,11 @@ fastfetch
 unzip
 zip
 xdg-user-dirs
+
+# Fonts
+ttf-roboto
+
+# KDE system tray applets
+plasma-nm
+plasma-pa
+bluedevil

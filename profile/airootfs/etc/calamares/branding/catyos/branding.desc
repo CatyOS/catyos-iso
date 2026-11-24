@@ -1,0 +1,20 @@
+---
+componentName: catyos
+
+strings:
+    productName: CatyOS
+    shortProductName: CatyOS
+    version: 0.1
+    shortVersion: 0.1
+    versionedName: CatyOS 0.1
+    shortVersionedName: CatyOS 0.1
+    bootloaderEntryName: CatyOS
+    productUrl: https://github.com/CatyOS
+    supportUrl: https://github.com/CatyOS/catyos-iso/issues
+
+images:
+    productLogo: "logo.png"
+    productIcon: "logo.png"
+    productWelcome: "welcome.png"
+
+slideshow: "show.qml"

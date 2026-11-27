@@ -1,0 +1,13 @@
+post_install() {
+    /usr/lib/catyos/apply-identity
+}
+
+post_upgrade() {
+    /usr/lib/catyos/apply-identity
+}
+
+pre_remove() {
+    if [[ "$(readlink /etc/os-release)" == "../usr/share/catyos/os-release" ]]; then
+        ln -sfn ../usr/lib/os-release /etc/os-release
+    fi
+}

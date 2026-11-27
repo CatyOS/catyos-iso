@@ -21,13 +21,9 @@ if ! sudo podman container exists "$CONTAINER_NAME"; then
     exit 1
 fi
 
-shopt -s nullglob
-packages=(localrepo/calamares-*.pkg.tar.zst)
-
-if [[ ${#packages[@]} -ne 1 ]]; then
-    echo "ERROR: Expected exactly one compiled Calamares package."
-    exit 1
-fi
+source "$PROJECT_ROOT/scripts/package-registry.sh"
+load_registry
+collect_packages
 
 sudo podman start "$CONTAINER_NAME" >/dev/null
 

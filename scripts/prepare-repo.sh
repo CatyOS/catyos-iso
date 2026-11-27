@@ -13,13 +13,11 @@ KEY_DIR="/root/catyos-signing"
 
 cd "$REPO_DIR"
 
-shopt -s nullglob
-packages=(calamares-*.pkg.tar.zst)
+source "$PROJECT_ROOT/scripts/package-registry.sh"
+load_registry
+collect_packages
 
-if [[ ${#packages[@]} -ne 1 ]]; then
-    echo "ERROR: Expected exactly one Calamares package."
-    exit 1
-fi
+packages=("${COMPILED_PACKAGES[@]##*/}")
 
 install -d -m 700 "$KEY_DIR"
 

@@ -1,0 +1,11 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = filesystem
+
+[Action]
+Description = Restoring CatyOS system identity...
+When = PostTransaction
+Depends = catyos-branding
+Exec = /usr/lib/catyos/apply-identity

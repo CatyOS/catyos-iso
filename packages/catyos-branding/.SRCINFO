@@ -1,0 +1,23 @@
+pkgbase = catyos-branding
+	pkgdesc = Official CatyOS system identity and branding
+	pkgver = 0.1.0
+	pkgrel = 2
+	url = https://github.com/CatyOS/catyos-iso
+	install = catyos-branding.install
+	arch = any
+	license = MIT
+	depends = filesystem
+	depends = bash
+	depends = coreutils
+	source = os-release
+	source = apply-identity.sh
+	source = 90-catyos-identity.hook
+	source = catyos-branding.install
+	source = LICENSE
+	sha256sums = 9b643f00c8e7c16014ba41643e584d321a87b74da3080eee9fdacb3e2698f40b
+	sha256sums = 4ca563e9d3425aa879ecae3eb84c2835b4f12278a8281ee584c15db1aec58777
+	sha256sums = 8672f1dabe9d39a2212255205eb93903a72dff65d98afcd81a9e3d397495f73b
+	sha256sums = 58c9b680ae51c443ab245ed73ca80246b7b7bfcf2794955396fc2cdf4f900391
+	sha256sums = fb7ac5d8c05cfe8e10aaf387cfc4f0c22c69803bff1ac42079cff6ec215af26f
+
+pkgname = catyos-branding

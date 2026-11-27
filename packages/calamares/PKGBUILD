@@ -19,6 +19,7 @@ depends=(
   'yaml-cpp'
 )
 makedepends=(
+  'cmake'
   'extra-cmake-modules'
   'libglvnd'
   'ninja'

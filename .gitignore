@@ -1,23 +1,58 @@
-# Archiso build output
+# ArchISO build output
 /out/
 /work/
+/build/
 
-# Generated files
+# Generated package repositories
+/localrepo/
+
+# Private signing environments
+/signing/
+/catyos-signing/
+/.gnupg/
+**/private-keys-v1.d/
+**/openpgp-revocs.d/
+**/secring.gpg
+
+# Private keys and credentials
+*.key
+*.pem
+*.p12
+*.pfx
+*.kdbx
+*.secret
+*.private
+.env
+.env.*
+!.env.example
+credentials.json
+secrets.json
+
+# Compiled packages
+*.pkg.tar.zst
+*.pkg.tar.zst.sig
+*.pkg.tar.xz
+*.pkg.tar.xz.sig
+
+# ISO images and generated checksums
 *.iso
 *.iso.sig
+*.iso.sha256
+*.iso.sha512
+*.iso.part*
 *.img
+
+# Temporary and debug files
 *.log
 *.tmp
 *.backup
-
-# Personal debug files
+*.bak
+*.swp
 file_list.txt
 
-# Distrobox/podman caches
+# Container and build caches
 .cache/
 
-# ISO checksums
-*.iso.sha512
-
-# macOS metadata (if the repo is ever opened on macOS)
+# Operating system metadata
 .DS_Store
+Thumbs.db

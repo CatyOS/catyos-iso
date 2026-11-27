@@ -6,6 +6,7 @@ pkgbase = calamares
 	arch = i686
 	arch = x86_64
 	license = GPL-3.0-or-later
+	makedepends = cmake
 	makedepends = extra-cmake-modules
 	makedepends = libglvnd
 	makedepends = ninja

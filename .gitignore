@@ -56,3 +56,6 @@ file_list.txt
 # Operating system metadata
 .DS_Store
 Thumbs.db
+
+# Package publication staging
+/.publish/

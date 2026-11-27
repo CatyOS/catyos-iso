@@ -1,74 +1,90 @@
-cat <<'EOF' | tee README.md
-# CatyOS
+# CatyOS ISO
 
-An independent Arch Linux-based distribution built by the CatyOS Project.
+CatyOS is an Arch Linux-based operating system currently under
+active development.
 
-CatyOS aims to be a clean, KDE-first Arch experience — a live ISO with KDE Plasma on Wayland, sensible defaults, and no unnecessary bloat.
+This repository contains the live ISO profile, system configuration,
+desktop integration, installer configuration and ISO build pipeline.
 
-## Project Goals
+## Current architecture
 
-- Arch Linux base with a reliable, reproducible ArchISO build
-- KDE Plasma desktop on Wayland by default
-- A live environment that boots straight into a working desktop
-- Preconfigured applications (Firefox, Dolphin, Konsole, Kate, Ark)
-- Custom branding, theming, and system defaults
-- A path to installation via `archinstall` or a graphical installer
+- Arch Linux x86_64
+- ArchISO
+- KDE Plasma
+- Wayland
+- SDDM
+- PipeWire and WirePlumber
+- Calamares installer
+- Syslinux BIOS boot
+- systemd-boot UEFI boot
 
-## Current Status
+## Build requirements
 
-**Early development — no bootable ISO has been released yet.**
+- Linux development host
+- Podman
+- Git
+- Sufficient disk space and memory
+- Internet connection
+- Administrative access for ISO assembly
 
-The live ISO profile is in progress. The package set, live user, SDDM autologin, and KDE Plasma stack are configured, but the first build and hardware testing are still pending.
+Fedora is the tested development host.
+Kubuntu compatibility is a development target.
 
-## Technology Stack
+## Quick start
 
-- **Base:** Arch Linux
-- **Build:** ArchISO (`mkarchiso`)
-- **Desktop:** KDE Plasma (Wayland)
-- **Login manager:** SDDM
-- **Init:** systemd
-- **Package manager:** pacman
-- **Networking:** NetworkManager
-- **Audio:** PipeWire
-- **Bluetooth:** BlueZ
+Clone both repositories into the same parent directory:
 
-## Supported Platforms
+    git clone https://github.com/CatyOS/catyos-packages.git
+    git clone https://github.com/CatyOS/catyos-iso.git
 
-- `x86_64` (BIOS and UEFI)
-- Boot modes: syslinux (BIOS), GRUB (UEFI), systemd-boot (UEFI)
+Set up the package builder:
 
-> `aarch64` package lists exist in the profile but are not officially supported yet.
+    cd catyos-packages
+    ./setup.sh
 
-## Building from Source
+Set up the ISO builder:
 
-### Requirements
+    cd ../catyos-iso
+    ./setup.sh
 
-- A Linux host with Podman and Distrobox
-- An Arch Linux container with `archiso` and `arch-install-scripts`
-- At least 10 GB of free disk space and 4 GB of RAM
-- A stable internet connection (the first build downloads several GB of packages)
+Compile and publish packages:
 
-### Build steps
+    cd ../catyos-packages
+    ./build.sh
+    ./publish.sh
 
-```bash
-# 1. Clone the repository
-git clone https://github.com/CatyOS/catyos-iso.git
-cd catyos-iso
+Generate the ISO:
 
-# 2. Create an Arch container
-distrobox create --name arch-catyos \
-  --image quay.io/toolbx/arch-toolbox:latest \
-  --additional-flags "--privileged"
+    cd ../catyos-iso
+    ./build.sh
 
-# 3. Enter the container
-distrobox enter arch-catyos
+Generated ISO images are stored in out/.
 
-# 4. Install ArchISO
-sudo pacman -Syu --noconfirm archiso arch-install-scripts
+## Development workflow
 
-# 5. Validate packages (dry run, no ISO produced)
-sudo mkarchiso -v -D -w work -o out profile/
+Package sources are maintained independently in catyos-packages.
 
-# 6. Build the ISO
-sudo mkarchiso -v -w work -o out profile/
+After modifying a custom package, rebuild and publish it before
+generating a new ISO.
 
+For ISO-only changes, package recompilation is generally unnecessary
+when the existing signed repository remains valid.
+
+## Development status
+
+The initial CatyOS live ISO has successfully booted on physical hardware.
+
+The separated package compilation and publication pipeline has been tested.
+
+A complete ISO rebuild using the separated repositories and a full
+installation test remain pending.
+
+CatyOS is not currently a production-ready operating system.
+
+## Technical documentation
+
+See allaboutiso.readme for architecture and build details.
+
+## Related repository
+
+https://github.com/CatyOS/catyos-packages

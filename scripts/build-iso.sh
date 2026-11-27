@@ -18,7 +18,10 @@ command -v mkarchiso >/dev/null || {
 
 mkdir -p work out
 
-bash scripts/prepare-repo.sh
+if [[ ! -s "$PROJECT_ROOT/localrepo/catyos.db" ]]; then
+    echo "ERROR: Published package repository missing."
+    exit 1
+fi
 bash scripts/prepare-config.sh
 
 echo "Starting CatyOS ISO build..."

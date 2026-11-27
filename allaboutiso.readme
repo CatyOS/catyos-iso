@@ -1,334 +1,126 @@
-# **CatyOS ISO**
-
-CatyOS is an Arch Linux-based operating system designed to provide a clean, customizable and user-friendly desktop experience.
-
-## **1. System architecture**
-
-| Component            | What we chose           | Why we chose it                                                                              |
-| -------------------- | ----------------------- | -------------------------------------------------------------------------------------------- |
-| Base distribution    | Arch Linux              | Provides a minimal foundation, rolling releases and complete control over system components. |
-| Architecture         | x86_64                  | Supports most modern Intel and AMD computers.                                                |
-| Linux kernel         | Linux                   | Provides modern hardware support and regular upstream updates.                               |
-| Init system          | systemd                 | Native Arch service management with standardized system initialization.                      |
-| Package manager      | Pacman                  | Provides fast package installation, dependency resolution and system updates.                |
-| Package repositories | Arch Core and Extra     | Provides access to officially maintained Arch packages.                                      |
-| Custom repository    | CatyOS Local Repository | Allows us to integrate packages unavailable in official Arch repositories.                   |
-
-## **2. Desktop environment**
-
-| Component             | What we chose   | Why we chose it                                                                                                    |
-| --------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Desktop environment   | KDE Plasma      | Offers extensive customization, a familiar interface and a balance between functionality and resource consumption. |
-| Display protocol      | Wayland         | Provides a modern display architecture with improved security and display handling.                                |
-| X11 compatibility     | XWayland        | Allows legacy X11 applications to run inside Wayland.                                                              |
-| Display manager       | SDDM            | Integrates well with KDE Plasma and provides graphical login management.                                           |
-| Audio server          | PipeWire        | Provides unified audio and multimedia handling.                                                                    |
-| Audio session manager | WirePlumber     | Manages PipeWire devices, audio routing and policies.                                                              |
-| Network interface     | Plasma NM       | Provides graphical Wi-Fi and network management through KDE.                                                       |
-| Live session          | Automatic login | Allows users to experience CatyOS immediately without entering credentials.                                        |
-| Live user             | `live`          | Provides a regular user environment instead of running the desktop as root.                                        |
-
-## **3. Operating system installer**
-
-| Component            | What we chose           | Why we chose it                                                                                                             |
-| -------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Graphical installer  | Calamares 3.4.2-2       | Provides a customizable graphical installation experience without requiring users to understand Arch installation commands. |
-| Installer framework  | Qt 6                    | Integrates naturally with KDE Plasma and its graphical ecosystem.                                                           |
-| Package source       | AUR PKGBUILD            | Calamares is unavailable in the official Arch repositories used by CatyOS.                                                  |
-| Package distribution | Custom local repository | Allows ArchISO to install our compiled Calamares package through Pacman.                                                    |
-| Installer branding   | CatyOS custom branding  | Provides a consistent CatyOS identity throughout installation.                                                              |
-| Installer launcher   | Desktop shortcut        | Allows users to launch the installer directly from the live desktop.                                                        |
-| Privilege escalation | Polkit / pkexec         | Allows the installer to request administrative permissions.                                                                 |
-| Installation method  | Calamares unpackfs      | Deploys the prepared live filesystem onto the target computer.                                                              |
-
-**Why Calamares instead of developing our own installer?**
-
-Calamares is a distribution-independent, modular installer that already provides functionality for disk partitioning, user creation, filesystem deployment, localization and bootloader configuration. Using it reduces development complexity and allows us to focus on CatyOS itself rather than rebuilding an entire installation framework.
-
-## **4. ISO and boot architecture**
-
-| Component                     | What we chose                                   | Why we chose it                                                                  |
-| ----------------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------- |
-| ISO generation                | ArchISO                                         | Official Arch tooling for creating customized bootable Linux images.             |
-| Profile foundation            | ArchISO Releng                                  | Provides a maintained reference configuration for bootable Arch environments.    |
-| Legacy BIOS bootloader        | Syslinux                                        | Provides compatibility with older BIOS-based computers.                          |
-| UEFI bootloader               | systemd-boot                                    | Provides straightforward UEFI booting for the live ISO.                          |
-| Additional bootloader package | GRUB                                            | Provides bootloader functionality for potential installed-system configuration.  |
-| Live filesystem               | SquashFS                                        | Provides a compressed, read-only filesystem suitable for live operating systems. |
-| Compression algorithm         | XZ                                              | Prioritizes smaller ISO size and reduced distribution bandwidth.                 |
-| Compression block size        | 1 MiB                                           | Retains the official ArchISO compression configuration.                          |
-| Bootstrap compression         | Zstandard                                       | Provides fast compression and decompression for bootstrap images.                |
-| Hardware firmware             | Linux firmware packages                         | Improves compatibility with wireless devices, graphics and other hardware.       |
-| Virtual machine support       | VirtualBox Guest Utilities and QEMU Guest Agent | Provides integration capabilities when running CatyOS inside virtual machines.   |
-
-## **5. Development and build environment**
-
-| Tool                     | Why we chose it                                                                                         |
-| ------------------------ | ------------------------------------------------------------------------------------------------------- |
-| Podman                   | Provides isolated, daemonless Linux containers for building CatyOS across different host distributions. |
-| Arch Toolbox container   | Provides a native Arch userspace without requiring developers to install Arch Linux.                    |
-| Rootless package builder | Compiles custom packages without granting host-level root privileges.                                   |
-| Privileged ISO builder   | Provides the mount and filesystem permissions required by ArchISO.                                      |
-| Persistent containers    | Preserve installed dependencies, downloaded packages and build environments between builds.             |
-| PKGBUILD                 | Provides a standardized and maintainable Arch package build recipe.                                     |
-| makepkg                  | Converts Calamares source code into a native Arch package.                                              |
-| CMake                    | Configures the Calamares source code for compilation.                                                   |
-| Ninja                    | Provides efficient source code compilation.                                                             |
-| GCC                      | Compiles native C and C++ components.                                                                   |
-| Bash                     | Automates package preparation, signing and ISO generation.                                              |
-| Git                      | Tracks changes to the operating system configuration and build scripts.                                 |
-| GitHub                   | Provides a centralized repository for collaborative development.                                        |
-
-## **6. Package security**
-
-| Component                   | Why we chose it                                                                                                  |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| GPG                         | Provides cryptographic signing and verification of custom packages.                                              |
-| Ed25519                     | Provides efficient modern digital signatures with small key sizes.                                               |
-| SHA-256                     | Verifies package integrity and detects modifications.                                                            |
-| Pacman keyring              | Manages trusted package signing keys during ISO generation.                                                      |
-| Development signing keys    | Allows each developer to sign packages locally without sharing private keys.                                     |
-| repo-add                    | Generates Pacman-compatible repository databases containing package metadata and signatures.                     |
-| Required package signatures | Prevents unsigned or untrusted custom packages from being accepted during the build.                             |
-| .gitignore                  | Prevents generated packages, ISO images, build files and private signing material from entering version control. |
-
-## **7. Build scripts**
-
-| Script                      | Purpose                                                                                 |
-| --------------------------- | --------------------------------------------------------------------------------------- |
-| `build.sh`                  | Main entry point for building CatyOS from the host system.                              |
-| `scripts/build-packages.sh` | Compiles Calamares using the provided PKGBUILD.                                         |
-| `scripts/prepare-repo.sh`   | Signs custom packages and generates the local repository database.                      |
-| `scripts/prepare-config.sh` | Generates a build-specific Pacman configuration without modifying the original profile. |
-| `scripts/build-iso.sh`      | Executes ArchISO and generates the final CatyOS ISO.                                    |
-
-## **8. Repository structure**
-
-```
-catyos-iso/
-│
-├── profile/
-│   ├── airootfs/
-│   ├── efiboot/
-│   ├── syslinux/
-│   ├── grub/
-│   ├── packages.x86_64
-│   ├── packages.aarch64
-│   ├── pacman.conf
-│   └── profiledef.sh
-│
-├── packages/
-│   └── calamares/
-│       ├── PKGBUILD
-│       └── .SRCINFO
-│
-├── scripts/
-│   ├── build-packages.sh
-│   ├── prepare-repo.sh
-│   ├── prepare-config.sh
-│   └── build-iso.sh
-│
-├── localrepo/
-├── build/
-├── work/
-├── out/
-│
-├── build.sh
-├── .gitignore
-├── README.md
-└── allaboutiso.readme
-```
-
-## **9. Build CatyOS on another Linux computer**
-
-### **Requirements**
-
-| Requirement           | Recommended                                      |
-| --------------------- | ------------------------------------------------ |
-| Host operating system | Fedora, Ubuntu, Kubuntu or compatible Linux      |
-| Architecture          | x86_64                                           |
-| RAM                   | 8 GB or more                                     |
-| Free storage          | 30 GB or more                                    |
-| Internet              | Required for initial setup and package downloads |
-| Software              | Git, Podman and sudo                             |
-
-### **Step 1: Install prerequisites**
-
-**Fedora**
-
-```
-sudo dnf install git podman
-```
-
-**Ubuntu / Kubuntu**
-
-```
-sudo apt update
-sudo apt install git podman
-```
-
-### **Step 2: Clone the repository**
-
-```
-git clone https://github.com/CatyOS/catyos-iso.git
-
-cd catyos-iso
-
-mkdir -p localrepo
-```
-
-### **Step 3: Create the package builder**
-
-```
-podman run -d \
-  --name catyos-pkg-builder \
-  --memory=4g \
-  --cpus=4 \
-  --entrypoint /bin/bash \
-  quay.io/toolbx/arch-toolbox:latest \
-  -c 'exec sleep infinity'
-```
-
-Install compilation dependencies:
+CATYOS ISO ARCHITECTURE
+=====================
 
-```
-podman exec catyos-pkg-builder \
-  pacman -Syu --noconfirm --needed \
-  base-devel git cmake kcoreaddons \
-  kpmcore libpwquality qt6-declarative \
-  qt6-svg yaml-cpp extra-cmake-modules \
-  libglvnd ninja qt6-tools qt6-translations
-```
+1. PROJECT STRUCTURE
 
-### **Step 4: Compile Calamares**
+Both Git repositories must reside in the same parent directory.
 
-```
-podman exec catyos-pkg-builder \
-  useradd -m -s /bin/bash builder
+workspace/
+    catyos-packages/
+    catyos-iso/
+    localrepo/
 
-podman exec catyos-pkg-builder \
-  mkdir -p /home/builder/project
+catyos-packages is the source of truth for custom package sources.
 
-podman cp packages \
-  catyos-pkg-builder:/home/builder/project/
+catyos-iso owns the ArchISO profile and system integration.
 
-podman cp scripts \
-  catyos-pkg-builder:/home/builder/project/
+The shared localrepo directory contains generated package artifacts.
+The ISO repository maintains a synchronized local repository for
+access from the ISO builder container.
 
-podman exec catyos-pkg-builder \
-  chown -R builder:builder /home/builder/project
+2. CONTAINER ARCHITECTURE
 
-podman exec --user builder catyos-pkg-builder \
-  bash /home/builder/project/scripts/build-packages.sh
+catyos-pkg-builder:
+    Rootless Podman container
+    Arch Linux Toolbox image
+    Unprivileged builder account
+    Default memory limit: 4 GiB
+    Default CPU limit: 4
+    Default compilation jobs: 2
 
-podman cp \
-  catyos-pkg-builder:/home/builder/project/localrepo/. \
-  localrepo/
-```
+catyos-builder:
+    Rootful privileged Podman container
+    Arch Linux Toolbox image
+    ISO repository mounted at /workspace
+    ArchISO and repository signing tools
 
-### **Step 5: Create the ISO builder**
+Privileged containers are not a strong security isolation boundary.
+Only execute trusted CatyOS source code inside the ISO builder.
 
-```
-sudo podman run -d \
-  --name catyos-builder \
-  --privileged \
-  -v "$PWD:/workspace" \
-  -w /workspace \
-  --entrypoint /bin/bash \
-  quay.io/toolbx/arch-toolbox:latest \
-  -c 'exec sleep infinity'
-```
+3. ENVIRONMENT PROVISIONING
 
-Install ArchISO:
+Run setup.sh in both repositories.
 
-```
-sudo podman exec catyos-builder \
-  pacman -Syu --noconfirm --needed archiso
-```
+Existing containers are reused where possible.
+Missing dependencies are installed using full Arch upgrade transactions.
 
-### **Step 6: Generate CatyOS ISO**
+Container images and rolling-release dependencies are not pinned.
+Strict reproducibility is not currently guaranteed.
 
-```
-./build.sh
-```
+4. PACKAGE COMPILATION
 
-The build system will automatically prepare package signatures, generate the custom repository, configure Pacman and execute ArchISO.
+Inside catyos-packages:
 
-### **Step 7: Locate the generated ISO**
+    ./build.sh
 
-```
-ls -lh out/
-```
+Selective compilation:
 
-The generated CatyOS ISO will be available inside the `out/` directory after a successful build.
+    ./build.sh catyos-branding
 
-### **Step 8: Build again after updating the repository**
+Package sources are transferred into the rootless builder.
+Compilation runs as the unprivileged builder account.
+Validated artifacts are exported into the shared local repository.
 
-```
-git pull origin main
+Rebuilding packages invalidates the existing shared repository database.
 
-./build.sh
-```
+5. PACKAGE PUBLICATION
 
-Recompile custom packages if their source, build recipes or required dependencies change.
+Inside catyos-packages:
 
-## **10. Build workflow**
+    ./publish.sh
 
-\
-**CatyOS GitHub repository**
+The publication pipeline signs packages, generates repository
+databases, validates signatures and synchronizes artifacts.
 
-Source code and system configuration
+Development signing keys are stored inside the privileged builder:
 
-\
-**Rootless Podman container**
+    /root/catyos-signing
 
-Compile Calamares using makepkg
+Private signing keys must never enter Git.
 
-\
-**Custom package repository**
+Each developer maintains an independent development signing key.
 
-GPG signing and repository generation
+Package signatures are required.
+Repository database signatures are currently optional.
 
-\
-**Privileged Podman container**
+Publication is not fully atomic against interruption.
+An interrupted publication must be completed successfully before
+attempting ISO generation.
 
-Prepare ArchISO build environment
+6. ISO GENERATION
 
-\
-**Pacman**
+Inside catyos-iso:
 
-Download and install system packages
+    ./build.sh
 
-\
-**ArchISO**
+The build pipeline validates repository synchronization,
+generates Pacman configuration and invokes mkarchiso.
 
-Configure live filesystem and bootloaders
+Generated images are stored in out/.
 
-\
-**SquashFS + XZ**
-
-Compress the operating system
-
-\
-**CatyOS ISO**
-
-Final bootable operating system image
-
-## **11. Current development status**
-
-| Component                          | Status      |
-| ---------------------------------- | ----------- |
-| ArchISO environment                | Configured  |
-| KDE Plasma integration             | Configured  |
-| Calamares compilation              | Successful  |
-| Custom package repository          | Working     |
-| Package signing                    | Verified    |
-| Build automation scripts           | Created     |
-| First ISO generation               | In progress |
-| Live desktop testing               | Pending     |
-| BIOS and UEFI boot testing         | Pending     |
-| Calamares installation testing     | Pending     |
-| Automatic fresh-clone provisioning | Pending     |
-| Official release signing           | Pending     |
-
-**Note:** This documentation reflects our current CatyOS implementation. The fresh-clone instructions have not yet been tested end-to-end, and configured components should not be considered fully functional until the first ISO passes boot and installation testing. The current build system uses rolling Arch packages and an unpinned container image, so builds are not yet strictly reproducible.
+The current profile uses KDE Plasma, Wayland, SDDM, PipeWire,
+Calamares, Syslinux and systemd-boot.
+
+7. VALIDATION STATUS
+
+Initial live ISO boot on physical hardware: passed.
+Basic hardware detection: passed.
+Custom branding package tests: passed.
+Selective package compilation: passed.
+Package signing and publication: passed.
+Repository synchronization: passed.
+Existing-container provisioning: passed.
+
+Fresh-machine provisioning: pending.
+Full ISO rebuild after repository separation: pending.
+Complete graphical installation test: pending.
+Installed-system validation: pending.
+Release security audit: pending.
+
+8. RELEASE POLICY
+
+Do not publish private keys, local build directories,
+generated package artifacts or unreviewed ISO images.
+
+Production signing, release verification and automated
+CI/CD infrastructure remain future work.

@@ -1,0 +1,58 @@
+title-text: ""
+desktop-color: "#000000"
+terminal-font: "Unifont Regular 16"
+
++ image {
+    left = 50%-60
+    top = 5%
+    width = 120
+    height = 160
+    file = "logo.png"
+}
+
++ boot_menu {
+    left = 20%
+    top = 35%
+    width = 60%
+    height = 45%
+
+    item_font = "Unifont Regular 16"
+    selected_item_font = "Unifont Regular 16"
+
+    item_color = "#FFFFFF"
+    selected_item_color = "#000000"
+
+    item_height = 30
+    item_padding = 8
+    item_spacing = 4
+
+    selected_item_pixmap_style = "selection_*.png"
+}
+
++ label {
+    left = 0
+    top = 85%
+    width = 100%
+    align = "center"
+    color = "#A0A0A0"
+    text = "Arrow keys: Navigate | Enter: Select | e: Edit"
+}
+
++ label {
+    id = "__timeout__"
+    left = 0
+    top = 89%
+    width = 100%
+    align = "center"
+    color = "#A0A0A0"
+    text = "Automatic boot in %d seconds"
+}
+
++ label {
+    left = 0
+    top = 95%
+    width = 100%
+    align = "center"
+    color = "#A0A0A0"
+    text = "Created by Alison Pinto and Praful Mohite"
+}

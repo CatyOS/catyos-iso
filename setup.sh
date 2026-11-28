@@ -61,7 +61,7 @@ if [[ "$MOUNT_SOURCE" != "$PROJECT_ROOT" ]]; then
     exit 1
 fi
 
-DEPENDENCIES=(archiso gnupg)
+DEPENDENCIES=(archiso gnupg grub)
 
 if [[ "$FRESH" -eq 1 ]] ||
    ! sudo podman exec "$CONTAINER" \

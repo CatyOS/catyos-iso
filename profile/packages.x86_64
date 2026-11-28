@@ -174,3 +174,6 @@ calamares
 
 # CatyOS system branding
 catyos-branding
+
+# CatyOS live welcome application
+catyos-welcome

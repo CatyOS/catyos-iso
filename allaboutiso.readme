@@ -1,126 +1,1339 @@
-CATYOS ISO ARCHITECTURE
-=====================
+CATYOS ARCHITECTURE AND DEVELOPER HANDBOOK
+=========================================
 
-1. PROJECT STRUCTURE
+Last updated: 28 November 2026
+Project: CatyOS
+Base distribution: Arch Linux
+Architecture: x86_64
+Desktop environment: KDE Plasma
+Display protocol: Wayland
+Development status: Active development
+Next ISO build: Deferred until further integration
 
-Both Git repositories must reside in the same parent directory.
 
-workspace/
-    catyos-packages/
-    catyos-iso/
-    localrepo/
+1. PROJECT OVERVIEW
+===================
 
-catyos-packages is the source of truth for custom package sources.
+CatyOS is an Arch Linux based operating system developed
+with an emphasis on simplicity, usability, security and
+an independently designed user experience.
 
-catyos-iso owns the ArchISO profile and system integration.
+The project uses established Linux infrastructure for
+security-critical functionality while developing original
+CatyOS applications, branding and graphical interfaces.
 
-The shared localrepo directory contains generated package artifacts.
-The ISO repository maintains a synchronized local repository for
-access from the ISO builder container.
+Core technologies:
 
-2. CONTAINER ARCHITECTURE
+    Linux kernel
+    Arch Linux
+    ArchISO
+    Pacman
+    KDE Plasma
+    Wayland
+    SDDM
+    PipeWire
+    NetworkManager
+    Calamares
+    GRUB
+    Syslinux
+    C++
+    Qt 6
+    QML
+    Podman
 
-catyos-pkg-builder:
-    Rootless Podman container
-    Arch Linux Toolbox image
+CatyOS is currently a rolling-release distribution.
+
+The current development priority is completing individual
+operating system components before generating another ISO.
+
+
+2. SOURCE CODE ARCHITECTURE
+===========================
+
+Official repositories:
+
+    https://github.com/CatyOS/catyos-iso
+    https://github.com/CatyOS/catyos-packages
+
+Both repositories must reside in the same parent directory.
+
+Recommended local structure:
+
+    OS build/
+    |
+    |-- catyos-packages/
+    |   |-- packages/
+    |   |   |-- registry.conf
+    |   |   |-- calamares/
+    |   |   |-- catyos-branding/
+    |   |   |-- catyos-welcome/
+    |   |   |-- catyos-sddm-theme/
+    |   |
+    |   |-- scripts/
+    |   |-- setup.sh
+    |   |-- build.sh
+    |   |-- publish.sh
+    |   |-- README.md
+    |   `-- CONTRIBUTING.md
+    |
+    |-- catyos-iso/
+    |   |-- profile/
+    |   |   |-- airootfs/
+    |   |   |-- grub/
+    |   |   |-- syslinux/
+    |   |   |-- packages.x86_64
+    |   |   |-- pacman.conf
+    |   |   `-- profiledef.sh
+    |   |
+    |   |-- scripts/
+    |   |-- localrepo/
+    |   |-- work/
+    |   |-- out/
+    |   |-- setup.sh
+    |   |-- build.sh
+    |   `-- allaboutiso.readme
+    |
+    `-- localrepo/
+
+catyos-packages:
+
+    Source of truth for custom CatyOS packages.
+    Owns application source code, PKGBUILD files,
+    package metadata and compilation infrastructure.
+
+catyos-iso:
+
+    Source of truth for operating system integration.
+    Owns the ArchISO profile, boot configuration,
+    live environment, system configuration and
+    ISO generation infrastructure.
+
+Shared localrepo:
+
+    Contains generated package artifacts and signed
+    repository databases.
+
+catyos-iso/localrepo:
+
+    Synchronized repository accessible from inside
+    the privileged ISO builder.
+
+Generated binaries are not the source of truth.
+All permanent development changes belong in Git.
+
+
+3. SYSTEM BUILD ARCHITECTURE
+============================
+
+The build system separates package compilation from
+privileged operating system generation.
+
+    Custom package source code
+                |
+                v
+    catyos-packages repository
+                |
+                v
+    Rootless package builder
+                |
+                v
+    Shared localrepo directory
+                |
+                v
+    Package signing and publication
+                |
+                v
+    catyos-iso/localrepo
+                |
+                v
+    ArchISO profile + signed packages
+                |
+                v
+    Privileged ISO builder
+                |
+                v
+    mkarchiso
+                |
+                v
+    Bootable CatyOS ISO
+
+This architecture allows developers to modify and test
+individual packages without rebuilding the entire ISO.
+
+Benefits:
+
+    Independent component development
+    Selective package compilation
+    Reduced privileged execution
+    Centralized package registration
+    Signed package distribution
+    Shared development workflow
+    Separation of application and OS integration code
+
+
+4. CONTAINER ARCHITECTURE
+========================
+
+Both containers use an Arch Linux Toolbox base image:
+
+    quay.io/toolbx/arch-toolbox:latest
+
+4.1 PACKAGE BUILDER
+
+Container name:
+
+    catyos-pkg-builder
+
+Execution model:
+
+    Rootless Podman
     Unprivileged builder account
     Default memory limit: 4 GiB
     Default CPU limit: 4
     Default compilation jobs: 2
 
-catyos-builder:
-    Rootful privileged Podman container
-    Arch Linux Toolbox image
+Responsibilities:
+
+    Validate package sources
+    Execute makepkg
+    Compile custom applications
+    Generate Arch Linux packages
+    Export validated artifacts
+
+Package compilation must not run as root.
+
+Inspect container:
+
+    podman ps -a
+
+Enter container:
+
+    podman start catyos-pkg-builder
+    podman exec -it catyos-pkg-builder bash
+
+Enter as package builder:
+
+    podman exec -it --user builder \
+        catyos-pkg-builder bash
+
+
+4.2 ISO BUILDER
+
+Container name:
+
+    catyos-builder
+
+Execution model:
+
+    Rootful Podman
+    Privileged container
     ISO repository mounted at /workspace
-    ArchISO and repository signing tools
 
-Privileged containers are not a strong security isolation boundary.
-Only execute trusted CatyOS source code inside the ISO builder.
+Responsibilities:
 
-3. ENVIRONMENT PROVISIONING
+    Package signing
+    Repository database generation
+    Pacman keyring configuration
+    ArchISO execution
+    Filesystem image generation
+    Bootable ISO generation
 
-Run setup.sh in both repositories.
+Inspect container:
+
+    sudo podman ps -a
+
+Enter container:
+
+    sudo podman start catyos-builder
+    sudo podman exec -it catyos-builder bash
+
+The privileged builder is not a strong security boundary.
+Only trusted and reviewed source code should execute here.
+
+
+5. DEVELOPER ENVIRONMENT PROVISIONING
+=====================================
+
+Required host tools:
+
+    Git
+    Podman
+    Bash
+    sudo
+    flock
+    Sufficient disk space and memory
+
+The development architecture is designed to work from
+different Linux distributions, including Fedora and Ubuntu.
+
+Fresh workspace setup:
+
+    mkdir -p ~/Documents/"OS build"
+    cd ~/Documents/"OS build"
+
+    git clone https://github.com/CatyOS/catyos-packages.git
+    git clone https://github.com/CatyOS/catyos-iso.git
+
+Provision package builder:
+
+    cd catyos-packages
+    ./setup.sh
+
+Provision ISO builder:
+
+    cd ../catyos-iso
+    ./setup.sh
 
 Existing containers are reused where possible.
-Missing dependencies are installed using full Arch upgrade transactions.
 
-Container images and rolling-release dependencies are not pinned.
-Strict reproducibility is not currently guaranteed.
+Missing dependencies are installed using full Arch Linux
+upgrade transactions to avoid unsupported partial upgrades.
 
-4. PACKAGE COMPILATION
+Container images and rolling-release dependencies are
+not currently pinned.
 
-Inside catyos-packages:
+Strict build reproducibility is not yet guaranteed.
+
+Existing-container provisioning has been tested.
+Fresh-machine provisioning requires further validation.
+
+
+6. CUSTOM PACKAGE MANAGEMENT
+=============================
+
+The package registry is located at:
+
+    catyos-packages/packages/registry.conf
+
+The registry defines which custom packages participate
+in the active build and publication pipeline.
+
+Target active package registry:
+
+    calamares
+    catyos-branding
+    catyos-welcome
+
+Paused package:
+
+    catyos-sddm-theme
+
+The Singularity theme source is preserved but is intended
+to remain excluded from the active package registry and ISO.
+
+Inspect the actual active registry:
+
+    cd ~/Documents/"OS build"/catyos-packages
+    cat packages/registry.conf
+
+Each custom package contains a PKGBUILD and relevant
+source code, metadata and licensing information.
+
+Native application packages may additionally contain:
+
+    CMakeLists.txt
+    C++ source files
+    QML source files
+    Application assets
+    Desktop integration files
+    Deterministic source archive
+    refresh-source.sh
+    .SRCINFO
+
+The package build pipeline supports selective compilation.
+
+Build every registered package:
 
     ./build.sh
 
-Selective compilation:
+Build only the branding package:
 
     ./build.sh catyos-branding
 
+Build only the Welcome application:
+
+    BUILD_JOBS=2 ./build.sh catyos-welcome
+
+Build multiple selected packages:
+
+    ./build.sh catyos-branding catyos-welcome
+
 Package sources are transferred into the rootless builder.
+
 Compilation runs as the unprivileged builder account.
-Validated artifacts are exported into the shared local repository.
 
-Rebuilding packages invalidates the existing shared repository database.
+Validated artifacts are exported to:
 
-5. PACKAGE PUBLICATION
+    ../localrepo/
 
-Inside catyos-packages:
+Rebuilding packages invalidates the existing shared
+repository database.
+
+The repository must be published again before ISO generation.
+
+
+7. PACKAGE SIGNING AND PUBLICATION
+==================================
+
+Run from catyos-packages:
 
     ./publish.sh
 
-The publication pipeline signs packages, generates repository
-databases, validates signatures and synchronizes artifacts.
+The publication pipeline:
 
-Development signing keys are stored inside the privileged builder:
+    1. Loads the active package registry.
+    2. Validates required package artifacts.
+    3. Stages packages for publication.
+    4. Signs packages using the development signing key.
+    5. Validates package signatures.
+    6. Generates the Pacman repository database.
+    7. Synchronizes shared and ISO-local repositories.
+
+Development signing keys are stored inside:
 
     /root/catyos-signing
 
+This path belongs to the privileged ISO builder.
+
 Private signing keys must never enter Git.
 
-Each developer maintains an independent development signing key.
+Each developer maintains an independent development key.
 
 Package signatures are required.
 Repository database signatures are currently optional.
 
+Inspect published repository:
+
+    cd ~/Documents/"OS build"/catyos-iso
+    ls -lh localrepo/
+
+Inspect repository database:
+
+    tar -tzf localrepo/catyos.db.tar.gz
+
+Verify repository synchronization:
+
+    diff -qr --exclude=.build.lock ../localrepo localrepo
+
+Verify Welcome package signature:
+
+    sudo podman exec catyos-builder \
+        pacman-key --verify \
+        /workspace/localrepo/catyos-welcome-0.1.0-1-x86_64.pkg.tar.zst.sig \
+        /workspace/localrepo/catyos-welcome-0.1.0-1-x86_64.pkg.tar.zst
+
+The signature command above applies to version 0.1.0-1.
+Update the filename when the package version changes.
+
 Publication is not fully atomic against interruption.
-An interrupted publication must be completed successfully before
-attempting ISO generation.
 
-6. ISO GENERATION
+An interrupted publication must be completed successfully
+before attempting ISO generation.
 
-Inside catyos-iso:
+Publication means publishing to the local signed repository.
+It does not automatically upload packages to GitHub.
+
+
+8. CATYOS BRANDING PACKAGE
+==========================
+
+Package:
+
+    catyos-branding
+
+Current developed version:
+
+    0.1.0-3
+
+Responsibilities:
+
+    Operating system identity
+    CatyOS os-release metadata
+    Branding installation lifecycle
+    Branding restoration after filesystem package updates
+
+The package uses a Pacman hook to maintain the CatyOS
+identity when the filesystem package is updated.
+
+The branding package has passed isolated installation,
+reinstallation, removal and upgrade lifecycle tests.
+
+The package must not unnecessarily overwrite files
+owned by unrelated system packages.
+
+Full branding verification inside the next ISO remains
+pending.
+
+
+9. GRUB BOOTLOADER ARCHITECTURE
+===============================
+
+The original live ISO used systemd-boot for UEFI.
+
+The current development profile uses:
+
+    UEFI: GRUB
+    Legacy BIOS: Syslinux
+
+Configuration:
+
+    catyos-iso/profile/profiledef.sh
+
+Boot modes:
+
+    bios.syslinux
+    uefi.grub
+
+GRUB source files:
+
+    profile/grub/grub.cfg
+    profile/grub/loopback.cfg
+
+Theme assets:
+
+    profile/grub/theme/theme.txt
+    profile/grub/theme/logo.png
+    profile/grub/theme/selection_c.png
+    profile/grub/theme/unicode.pf2
+
+The GRUB theme follows a minimal monochrome design.
+
+Design principles:
+
+    Black background
+    White typography
+    CatyOS logo
+    Neutral selection highlight
+    Minimal visual distractions
+    Keyboard navigation
+    Automatic boot countdown
+    Developer credits
+
+Approved simplified GRUB menu:
+
+    Start CatyOS
+    Start CatyOS (Safe Graphics)
+    Advanced Options
+    Power Off
+    Reboot System
+
+Advanced Options preserves supported accessibility
+and diagnostic entries, including memory testing and
+UEFI firmware options where available.
+
+The direct Install CatyOS boot entry is being removed.
+
+Installation selection belongs to the graphical Welcome
+application rather than the bootloader.
+
+Default boot timeout:
+
+    10 seconds
+
+Safe Graphics currently uses the nomodeset kernel parameter.
+
+WARNING:
+
+    nomodeset may prevent KDE Wayland from starting
+    correctly on some hardware.
+
+    Safe Graphics is not yet a validated fallback mode.
+
+
+9.1 GRUB SYNTAX VALIDATION
+
+No ISO build is required for syntax validation.
+
+    cd ~/Documents/"OS build"/catyos-iso
+
+    sudo podman start catyos-builder
+
+    sudo podman exec catyos-builder \
+        grub-script-check /workspace/profile/grub/grub.cfg
+
+    sudo podman exec catyos-builder \
+        grub-script-check /workspace/profile/grub/loopback.cfg
+
+Inspect configured menu entries:
+
+    grep -E '^[[:space:]]*(menuentry|submenu)' \
+        profile/grub/grub.cfg
+
+Inspect theme configuration:
+
+    cat profile/grub/theme/theme.txt
+
+Preview logo asset on the host:
+
+    xdg-open profile/grub/theme/logo.png
+
+GRUB syntax validation does not render the actual theme.
+
+A real graphical preview of the complete boot menu
+requires a bootable GRUB test environment or ISO.
+
+The existing ISO does not contain the newly developed
+GRUB configuration.
+
+Complete graphical GRUB testing is deferred until a
+suitable bootable test environment is prepared.
+
+
+10. SYSLINUX BIOS SUPPORT
+=========================
+
+Legacy BIOS support is maintained through Syslinux.
+
+Configuration directory:
+
+    profile/syslinux/
+
+Important files:
+
+    syslinux.cfg
+    archiso_head.cfg
+    archiso_sys.cfg
+    archiso_sys-linux.cfg
+    archiso_tail.cfg
+    archiso_pxe.cfg
+    archiso_pxe-linux.cfg
+    splash.png
+
+Syslinux has been customized with CatyOS branding,
+monochrome colors and updated menu labels.
+
+The approved integration removes the redundant direct
+installation entry from the BIOS boot menu.
+
+Existing accessibility, network boot and diagnostic
+functionality should be preserved.
+
+Syslinux does not need to duplicate the GRUB interface
+exactly because the bootloaders have different capabilities.
+
+Inspect BIOS menu:
+
+    grep '^MENU LABEL' profile/syslinux/archiso_sys-linux.cfg
+
+Preview background asset:
+
+    xdg-open profile/syslinux/splash.png
+
+Actual BIOS boot testing remains pending.
+
+
+11. CATYOS WELCOME APPLICATION
+==============================
+
+Package:
+
+    catyos-welcome
+
+Developed version:
+
+    0.1.0-1
+
+Architecture:
+
+    x86_64
+
+Implementation:
+
+    C++17
+    Qt 6
+    Qt Quick
+    QML
+    CMake
+    Ninja
+
+Purpose:
+
+    Provide a native graphical entry point into
+    the CatyOS live environment.
+
+The application offers two primary actions:
+
+    Try CatyOS
+    Install CatyOS
+
+Try CatyOS closes the Welcome application and exposes
+the already running KDE Plasma desktop.
+
+Install CatyOS invokes the existing installer launcher:
+
+    /usr/local/bin/catyos-installer
+
+The launcher invokes Calamares using pkexec.
+
+The Welcome application itself runs without root privileges.
+
+The application is not a separate desktop environment.
+KDE Plasma initializes behind its fullscreen interface.
+
+Design:
+
+    Classic UNIX-inspired interface
+    Monochrome visual language
+    CatyOS logo
+    Minimal layout
+    Native Qt rendering
+    No embedded web browser
+    No Electron dependency
+
+The initial compressed package artifact is approximately
+28 KB, excluding runtime dependencies.
+
+
+11.1 SOURCE CODE STRUCTURE
+
+    packages/catyos-welcome/
+    |
+    |-- CMakeLists.txt
+    |-- src/
+    |   `-- main.cpp
+    |-- qml/
+    |   `-- Main.qml
+    |-- assets/
+    |   `-- logo.png
+    |-- integration/
+    |   `-- catyos-welcome.desktop
+    |-- PKGBUILD
+    |-- .SRCINFO
+    |-- LICENSE
+    |-- refresh-source.sh
+    `-- catyos-welcome-0.1.0.tar.gz
+
+main.cpp:
+
+    Application initialization
+    Command-line argument handling
+    QML engine configuration
+    WelcomeController
+    Installer process management
+    Preview-mode protection
+
+Main.qml:
+
+    Graphical application layout
+    Buttons
+    Status messages
+    Window behavior
+    Visual styling
+
+CMakeLists.txt:
+
+    Native application compilation
+    Qt resource embedding
+    Runtime linking
+    Installation configuration
+
+PKGBUILD:
+
+    Arch Linux package definition
+    Dependencies
+    Compilation instructions
+    Installation paths
+    Source integrity verification
+
+
+11.2 DEVELOPMENT WORKFLOW
+
+Enter package repository:
+
+    cd ~/Documents/"OS build"/catyos-packages
+
+Modify the relevant source files.
+
+Refresh the deterministic source archive:
+
+    bash packages/catyos-welcome/refresh-source.sh
+
+Validate the source archive:
+
+    bash packages/catyos-welcome/refresh-source.sh --check
+
+Regenerate .SRCINFO using makepkg --printsrcinfo inside
+the Arch package builder as the unprivileged builder.
+
+Rebuild only the Welcome package:
+
+    BUILD_JOBS=2 ./build.sh catyos-welcome
+
+Inspect generated artifact:
+
+    ls -lh ../localrepo/catyos-welcome-*.pkg.tar.zst
+
+There is no need to rebuild the ISO for ordinary
+Welcome application development.
+
+
+11.3 GRAPHICAL PREVIEW WITHOUT ISO GENERATION
+
+The application supports:
+
+    catyos-welcome --preview
+
+Preview mode:
+
+    Runs in a normal application window.
+    Does not require booting CatyOS.
+    Does not launch the real installer.
+    Allows testing graphical layout and buttons.
+
+The following preview procedure uses a temporary rootless
+Arch container with access to the host Wayland socket.
+
+It installs runtime dependencies inside the temporary
+container, not directly into the Fedora host.
+
+Requirements:
+
+    Active Wayland desktop session
+    Podman
+    Built Welcome package
+    Internet access for container dependencies
+
+Run from the host terminal:
+
+    (
+    set -Eeuo pipefail
+
+    cd ~/Documents/"OS build"/catyos-packages
+
+    PKG=$(realpath \
+        ../localrepo/catyos-welcome-0.1.0-1-x86_64.pkg.tar.zst)
+
+    test -f "$PKG"
+
+    SOCKET="$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"
+
+    test -S "$SOCKET"
+
+    podman run --rm \
+        --memory=3g \
+        --cpus=2 \
+        --security-opt label=disable \
+        --userns=keep-id \
+        --user 0 \
+        -v "$PKG:/tmp/welcome.pkg.tar.zst:ro" \
+        -v "$SOCKET:/tmp/catyos-wayland.sock" \
+        quay.io/toolbx/arch-toolbox:latest \
+        bash -c '
+            set -e
+
+            pacman -Syu --needed --noconfirm \
+                qt6-base \
+                qt6-declarative \
+                qt6-wayland \
+                ttf-dejavu
+
+            mkdir -p /tmp/catyos-preview
+
+            tar --zstd -xf /tmp/welcome.pkg.tar.zst \
+                -C /tmp/catyos-preview
+
+            uid=$(stat -c %u /tmp/catyos-wayland.sock)
+            gid=$(stat -c %g /tmp/catyos-wayland.sock)
+
+            install -d -m 700 -o "$uid" -g "$gid" \
+                /tmp/catyos-runtime
+
+            ln -s /tmp/catyos-wayland.sock \
+                /tmp/catyos-runtime/wayland-0
+
+            setpriv --reuid="$uid" --regid="$gid" \
+                --clear-groups \
+                env XDG_RUNTIME_DIR=/tmp/catyos-runtime \
+                WAYLAND_DISPLAY=wayland-0 \
+                QT_QPA_PLATFORM=wayland \
+                QT_QUICK_BACKEND=software \
+                /tmp/catyos-preview/usr/bin/catyos-welcome \
+                --preview
+        '
+    )
+
+Update the package filename when the version changes.
+
+The temporary container is removed when the preview exits.
+
+The Wayland socket grants the preview application access
+to the graphical session. Only preview trusted packages.
+
+SELinux label separation is disabled for this temporary
+container to allow the socket mount on Fedora.
+
+The original graphical preview was reported working.
+
+The exact preview command above should be revalidated
+on each developer host.
+
+Production live-session behavior remains untested.
+
+
+12. LIVE ENVIRONMENT INTEGRATION
+================================
+
+Approved boot sequence:
+
+    Computer firmware
+            |
+            v
+    GRUB or Syslinux
+            |
+            v
+    Linux kernel and initramfs
+            |
+            v
+    systemd
+            |
+            v
+    SDDM live-user autologin
+            |
+            v
+    KDE Plasma Wayland
+            |
+            v
+    CatyOS Welcome
+            |
+            +----------------------+
+            |                      |
+            v                      v
+       Try CatyOS            Install CatyOS
+            |                      |
+            v                      v
+       KDE Desktop              Calamares
+
+SDDM configuration:
+
+    profile/airootfs/etc/sddm.conf.d/autologin.conf
+    profile/airootfs/etc/sddm.conf.d/10-wayland.conf
+
+Live session account:
+
+    live
+
+Desktop session:
+
+    plasma
+
+Display server:
+
+    wayland
+
+The live Welcome integration uses:
+
+    profile/airootfs/etc/xdg/autostart/catyos-welcome.desktop
+
+    profile/airootfs/usr/local/bin/catyos-welcome-autostart
+
+The launcher is designed to:
+
+    Verify the ArchISO live medium is mounted.
+    Restrict automatic execution to the live user.
+    Reject root execution.
+    Require a graphical runtime directory.
+    Prevent repeated automatic launches per boot.
+    Avoid launching on an installed system.
+
+The previous direct installer autostart is being replaced.
+
+The normal Calamares desktop launcher is retained.
+
+Pending integration tests:
+
+    Welcome appears automatically after boot.
+    Try CatyOS reveals the desktop.
+    Install CatyOS displays Calamares correctly.
+    Calamares appears above the fullscreen Welcome window.
+    Closing Calamares restores the expected interface.
+    Repeated clicks do not create multiple installers.
+    Welcome does not autostart on an installed system.
+
+Live-only files and packages must be reviewed during
+installed-system cleanup.
+
+
+13. CALAMARES INSTALLER
+========================
+
+Package:
+
+    calamares
+
+Developed version:
+
+    3.4.2-2
+
+Calamares provides established installation infrastructure.
+
+Responsibilities include:
+
+    Disk partitioning
+    Filesystem configuration
+    System deployment
+    User account configuration
+    Bootloader installation
+    Installation progress reporting
+
+CatyOS should use established and reviewed implementations
+for security-critical installation operations.
+
+Configuration directory:
+
+    profile/airootfs/etc/calamares/
+
+Important configuration:
+
+    settings.conf
+    branding/catyos/
+    modules/
+
+Installer launcher:
+
+    profile/airootfs/usr/local/bin/catyos-installer
+
+The installer is compiled and distributed through the
+CatyOS signed local package repository.
+
+Successful compilation does not establish that the
+complete installation process is functional.
+
+A full installation test using an isolated virtual disk
+remains mandatory before public release.
+
+Never test an unvalidated installer on a developer's
+primary physical operating system disk.
+
+
+14. SINGULARITY SDDM THEME
+==========================
+
+Package:
+
+    catyos-sddm-theme
+
+Latest built artifact:
+
+    0.2.0-1
+
+Source location:
+
+    catyos-packages/packages/catyos-sddm-theme/
+
+Singularity was developed as an experimental CatyOS
+login screen with astronomical visual effects.
+
+Features explored:
+
+    Native QML interface
+    Animated celestial effects
+    Clock
+    Login form
+    Session selector
+    Power controls
+    CatyOS branding
+
+Development decision:
+
+    Preserve the source code.
+    Pause active integration.
+    Exclude it from the active package registry.
+    Exclude it from the ISO.
+
+The project is moving toward a simpler, classic
+UNIX-inspired login experience.
+
+The latest Singularity graphical behavior has not been
+fully validated.
+
+Preserving experimental source does not imply that the
+package is approved for production distribution.
+
+
+15. ISO GENERATION
+===================
+
+ISO generation is currently deferred.
+
+The following commands document the build procedure
+for future use. Do not execute them until approved.
+
+    cd ~/Documents/"OS build"/catyos-packages
+
+    ./publish.sh
+
+    cd ../catyos-iso
 
     ./build.sh
 
-The build pipeline validates repository synchronization,
-generates Pacman configuration and invokes mkarchiso.
+The ISO build pipeline:
 
-Generated images are stored in out/.
+    Validates local repository synchronization.
+    Generates the Pacman build configuration.
+    Configures access to the signed local repository.
+    Invokes mkarchiso.
+    Generates the live root filesystem.
+    Compresses the filesystem using SquashFS.
+    Generates the bootable ISO image.
 
-The current profile uses KDE Plasma, Wayland, SDDM, PipeWire,
-Calamares, Syslinux and systemd-boot.
+Generated files:
 
-7. VALIDATION STATUS
+    work/
+    out/
 
-Initial live ISO boot on physical hardware: passed.
-Basic hardware detection: passed.
-Custom branding package tests: passed.
-Selective package compilation: passed.
-Package signing and publication: passed.
-Repository synchronization: passed.
-Existing-container provisioning: passed.
+The existing work directory may contain root-owned files.
 
-Fresh-machine provisioning: pending.
-Full ISO rebuild after repository separation: pending.
-Complete graphical installation test: pending.
-Installed-system validation: pending.
-Release security audit: pending.
+Permission-denied messages while inspecting work/ are
+expected for protected filesystem contents.
 
-8. RELEASE POLICY
+Do not recursively change permissions or ownership
+of the generated live root filesystem.
 
-Do not publish private keys, local build directories,
-generated package artifacts or unreviewed ISO images.
+Do not blindly remove work/ while mounts or build
+processes remain active.
 
-Production signing, release verification and automated
-CI/CD infrastructure remain future work.
+Current compression:
+
+    SquashFS
+    XZ compression
+
+A previous build caused high CPU temperatures and a
+host system freeze.
+
+A future build should use a fresh validated workspace
+and a controlled compression worker count.
+
+A four-worker limit has been proposed but has not
+been applied as part of this documentation update.
+
+No new ISO should be generated until the current
+component development phase is complete.
+
+
+16. DEVELOPER COLLABORATION
+===========================
+
+Both developers maintain the same repository layout.
+
+Before starting development:
+
+    cd ~/Documents/"OS build"/catyos-packages
+    git pull --ff-only
+
+    cd ../catyos-iso
+    git pull --ff-only
+
+Only rebuild packages whose source or build configuration
+has changed.
+
+Example application development workflow:
+
+    1. Pull latest source code.
+    2. Modify application source.
+    3. Refresh source archive.
+    4. Update package metadata.
+    5. Build the selected package.
+    6. Preview and test the application.
+    7. Review Git changes.
+    8. Commit approved source changes.
+    9. Publish local packages when required.
+   10. Rebuild the ISO only when explicitly scheduled.
+
+Package compilation and ISO compilation are separate
+development operations.
+
+GitHub Actions and automated release infrastructure
+remain deferred.
+
+Review source changes:
+
+    git status --short
+    git diff
+    git diff --check
+
+Inspect untracked files separately before staging.
+
+Do not blindly use git add . when generated artifacts,
+private files or experimental source may be present.
+
+
+17. SECURITY AND RELEASE POLICY
+================================
+
+Never commit:
+
+    Private signing keys
+    Passwords
+    Access tokens
+    SSH private keys
+    Personal configuration
+    Network credentials
+    Generated package binaries
+    Unreviewed ISO images
+    Temporary build directories
+
+Development signing keys must remain separate from
+future production release keys.
+
+Package source checksums must be validated.
+
+Package compilation must remain unprivileged.
+
+Privileged ISO generation must execute trusted code only.
+
+The current package repository requires package signatures.
+
+Production release signing, reproducibility and
+automated verification remain future work.
+
+Before public release, audit the generated filesystem for:
+
+    Embedded credentials
+    Shared authentication secrets
+    Persistent machine identifiers
+    Unexpected user accounts
+    Live-user credentials and autologin
+    Network profiles
+    Unnecessary services
+    Incorrect filesystem permissions
+    Installer cleanup failures
+    Licensing and asset redistribution requirements
+
+The initial ISO audit was preliminary.
+A complete release security audit remains pending.
+
+
+18. DEVELOPMENT VALIDATION REPORT
+==================================
+
+COMPLETED OR PREVIOUSLY VERIFIED
+
+    Initial physical live ISO boot
+    Basic hardware detection
+    KDE Plasma Wayland live environment
+    Package repository separation
+    Rootless package compilation
+    Privileged ISO builder setup
+    Custom branding package lifecycle tests
+    Selective package compilation
+    Package signing and publication pipeline
+    Local repository synchronization
+    Existing-container provisioning
+    Native Welcome application implementation
+    Welcome package compilation
+    Welcome graphical preview reported working
+    Singularity package compilation
+
+IMPLEMENTED OR APPROVED FOR INTEGRATION
+
+    GRUB UEFI migration
+    Custom monochrome GRUB theme
+    Syslinux CatyOS branding
+    Simplified boot menu
+    Welcome package registration
+    Live-only Welcome autostart
+    Removal of direct installer boot entry
+    Singularity exclusion from active distribution
+
+The latest integration and publication commands were
+provided to the developers.
+
+Their complete successful execution has not yet been
+independently confirmed by diagnostic output.
+
+PENDING VALIDATION
+
+    Latest package registry state
+    Latest signed repository contents
+    Final GRUB syntax validation
+    Actual GRUB graphical rendering
+    Legacy BIOS boot testing
+    Safe Graphics functionality
+    Welcome fullscreen live behavior
+    Calamares window stacking
+    Installer cancellation behavior
+    Complete graphical installation
+    Installed-system boot
+    Installed-system cleanup
+    Fresh-machine environment provisioning
+    Complete release security audit
+    Production signing infrastructure
+
+DEFERRED
+
+    Fresh CatyOS ISO compilation
+    Public ISO release
+    GitHub Actions
+    Automated release pipeline
+
+
+19. DEVELOPMENT ROADMAP
+========================
+
+Current phase:
+
+    Complete individual operating system components.
+
+Planned components:
+
+    Refined CatyOS Welcome experience
+    First-time setup application
+    Classic CatyOS login screen
+    Classic CatyOS lock screen
+    Installed-system branding
+    Installer configuration improvements
+    Live environment cleanup
+    System performance optimization
+
+Future integration phase:
+
+    Review both repositories.
+    Validate custom packages.
+    Publish signed local repository.
+    Generate a fresh ISO.
+    Test UEFI and BIOS boot.
+    Test installation using virtual disks.
+    Validate the installed operating system.
+    Perform hardware compatibility testing.
+    Complete release security audit.
+
+Future release phase:
+
+    Production signing
+    Release verification
+    Distribution infrastructure
+    Automated CI/CD
+    Public documentation
+    Contributor onboarding
+
+The next ISO build will take place only after the
+required component development and integration work
+has been completed.
+
+
+20. ENGINEERING PRINCIPLES
+==========================
+
+Source code is the source of truth.
+
+Build individual components before integrating them.
+
+Prefer native applications where appropriate.
+
+Reuse established security-critical infrastructure.
+
+Keep package development separate from ISO generation.
+
+Preserve experimental source without distributing
+unfinished components.
+
+Do not confuse successful compilation with successful
+runtime behavior.
+
+Do not confuse successful live boot with successful
+operating system installation.
+
+Every public release must be reviewed, tested and
+security audited.
+
+END OF DOCUMENT

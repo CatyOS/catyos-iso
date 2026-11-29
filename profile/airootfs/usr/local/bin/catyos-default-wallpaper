@@ -1,0 +1,11 @@
+#!/bin/bash
+
+MARKER="$HOME/.catyos-wallpaper-set"
+
+if [ ! -f "$MARKER" ]; then
+    sleep 5
+    plasma-apply-wallpaperimage --fill-mode preserveAspectCrop \
+        /usr/share/wallpapers/CatyOS/5.png
+
+    touch "$MARKER"
+fi

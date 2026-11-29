@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=CatyOS Default Wallpaper
+Exec=/usr/local/bin/catyos-default-wallpaper
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2

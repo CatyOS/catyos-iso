@@ -1,4 +1,5 @@
 [Desktop Entry]
+Hidden=true
 Type=Application
 Name=CatyOS Default Wallpaper
 Exec=/usr/local/bin/catyos-default-wallpaper

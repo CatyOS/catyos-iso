@@ -1,0 +1,58 @@
+title-text: ""
+desktop-color: "#000000"
+terminal-font: "Unifont Regular 16"
+
+# Thin white rectangular border around menu and cat illustration
++ image {
+    left = 41
+    top = 169
+    width = 949
+    height = 417
+    file = "border.png"
+}
+
+# Compact boot menu inset within the border
++ boot_menu {
+    left = 64
+    top = 212
+    width = 452
+    height = 328
+
+    item_font = "Unifont Regular 16"
+    selected_item_font = "Unifont Regular 16"
+
+    item_color = "#FFFFFF"
+    selected_item_color = "#D0D0D0"
+
+    # The center slice draws an asterisk only on the selected row.
+    selected_item_pixmap_style = "selection/selected-*.png"
+
+    icon_width = 24
+    icon_height = 24
+    item_icon_space = 8
+
+    item_height = 30
+    item_padding = 4
+    item_spacing = 2
+}
+
+# White cat illustration on the right
++ image {
+    left = 590
+    top = 192
+    width = 365
+    height = 340
+    file = "cat-art.png"
+}
+
+# Minimal CatyOS branding inside the border
++ label {
+    left = 61
+    top = 552
+    width = 909
+    height = 16
+    align = "center"
+    font = "Unifont Regular 16"
+    color = "#FFFFFF"
+    text = "CATYOS"
+}

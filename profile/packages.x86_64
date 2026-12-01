@@ -174,6 +174,7 @@ calamares
 
 # CatyOS system branding
 catyos-branding
+catyos-desktop-defaults
 
 # CatyOS live welcome application
 catyos-welcome

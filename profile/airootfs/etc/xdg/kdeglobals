@@ -5,7 +5,7 @@ shadeSortColumn=true
 
 [KDE]
 AnimationDurationFactor=1
-LookAndFeelPackage=org.kde.breezedark.desktop
+LookAndFeelPackage=org.catyos.desktop
 SingleClick=false
 WelcomeScreenSeen=true
 

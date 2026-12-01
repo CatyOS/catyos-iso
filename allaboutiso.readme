@@ -1337,3 +1337,410 @@ Every public release must be reviewed, tested and
 security audited.
 
 END OF DOCUMENT
+
+
+21. CATYOS DESKTOP DEFAULTS
+===========================
+
+21.1 PACKAGE ARCHITECTURE
+
+Package: catyos-desktop-defaults
+Version: 0.1.0-1
+Architecture: any
+
+Repository:
+https://github.com/CatyOS/catyos-packages
+
+Responsibilities:
+- Native KDE Plasma desktop defaults.
+- Official CatyOS wallpaper.
+- Distribution-level appearance configuration.
+- Foundation for future desktop customization.
+
+System identity remains independently managed by
+the catyos-branding package.
+
+
+21.2 ARTWORK INTEGRATION
+
+Canonical artwork repository:
+https://github.com/CatyOS/catyos-artworks
+
+Default wallpaper source:
+kde/wallpapers/default/catyos-default.png
+
+Artwork license:
+CC-BY-SA-4.0
+
+Desktop configuration license:
+MIT
+
+Artwork attribution, source revision and SHA256 checksum
+are recorded in the package's ARTWORK-SOURCE file.
+
+
+21.3 KDE LOOK-AND-FEEL INTEGRATION
+
+Theme identifier:
+org.catyos.desktop
+
+Installation directory:
+/usr/share/plasma/look-and-feel/org.catyos.desktop/
+
+Wallpaper installation directory:
+/usr/share/wallpapers/CatyOS/
+
+Initial appearance:
+- Breeze application style.
+- Breeze Dark color scheme.
+- Breeze Dark icons.
+- Breeze cursor theme.
+- CatyOS default wallpaper.
+
+
+21.4 HOST ENVIRONMENT ISOLATION
+
+Desktop defaults are provided through static package files.
+
+The package must not execute wallpaper application commands
+against the developer's running graphical session.
+
+No host D-Bus interaction is required during package creation.
+
+Graphical runtime testing must be performed inside an
+isolated virtual machine or booted CatyOS environment.
+
+
+21.5 DEVELOPMENT STATUS
+
+Completed:
+- Package source directory.
+- KDE theme metadata.
+- Wallpaper package metadata.
+- Artwork attribution and provenance.
+- PKGBUILD and SHA256 checksums.
+- PKGBUILD shell syntax validation.
+
+Pending:
+- Package source verification through makepkg.
+- Package compilation and artifact validation.
+- Signed repository publication.
+- ISO profile integration.
+- Legacy wallpaper script replacement.
+- Live and installed desktop runtime testing.
+- Confirmation of original artwork redistribution rights.
+
+Native wallpaper behavior has not yet been runtime validated.
+
+
+
+21.6 PACKAGE-SPECIFIC BUILD POLICY
+
+The CatyOS package builder supports two build policies:
+
+- standard: Normal makepkg dependency validation.
+- static: Dependency checks skipped during package creation.
+
+The default policy is standard.
+
+Static packages explicitly declare BUILD_POLICY=static
+inside their build.conf file.
+
+Configuration is parsed without executing shell commands.
+Unknown build policies terminate the build.
+
+Runtime dependencies remain declared in PKGBUILD.
+
+The catyos-desktop-defaults package uses the static policy
+because it installs configuration and artwork without
+compiling or executing KDE components.
+
+
+21.7 DETERMINISTIC SOURCE MANAGEMENT
+
+Package sources are bundled into a deterministic archive.
+
+The refresh-source.sh script provides two modes:
+
+--refresh
+    Regenerate the archive and PKGBUILD checksums.
+
+--check
+    Validate that the archive matches the current sources.
+
+The package builder automatically executes source validation
+before makepkg source verification.
+
+
+21.8 PACKAGE BUILD STATUS
+
+The initial catyos-desktop-defaults package artifact
+has been generated successfully.
+
+Artifact:
+catyos-desktop-defaults-0.1.0-1-any.pkg.tar.zst
+
+Shared repository:
+../localrepo/
+
+Package content validation, signing, ISO integration
+and graphical runtime testing remain separate milestones.
+
+
+
+21.9 ISO PROFILE INTEGRATION
+
+The catyos-desktop-defaults package is registered in:
+
+profile/packages.x86_64
+
+The global KDE configuration is maintained in:
+
+profile/airootfs/etc/xdg/kdeglobals
+
+The CatyOS Look-and-Feel identifier is:
+
+org.catyos.desktop
+
+This replaces the previous Breeze Dark Look-and-Feel
+selection while retaining the intended Breeze appearance.
+
+The native wallpaper package is installed under:
+
+/usr/share/wallpapers/CatyOS/
+
+The legacy wallpaper autostart mechanism must be disabled
+before isolated runtime testing to prevent interference
+with native KDE wallpaper initialization.
+
+Runtime behaviour remains unverified until tested inside
+an isolated CatyOS environment.
+
+
+
+21.10 LEGACY WALLPAPER MIGRATION
+
+The legacy wallpaper autostart entry is disabled using:
+
+Hidden=true
+
+The existing wallpaper script and assets are temporarily
+retained for development rollback.
+
+Native wallpaper initialization must be validated without
+executing the legacy wallpaper application command.
+
+After successful isolated runtime validation, obsolete
+scripts and redundant assets can be removed.
+
+No developer host graphical session is required for
+this configuration change.
+
+21.11 DESKTOP WEBSITE SHORTCUT
+
+The catyos-desktop-defaults package is being extended
+to provide the official CatyOS website shortcut.
+
+The implementation consists of:
+
+- Native desktop link
+- Official CatyOS icon
+- First-login initialization script
+- KDE XDG autostart entry
+- Persistent per-user initialization marker
+
+The initialization mechanism does not require root
+privileges or graphical D-Bus communication.
+
+It is intended to support live and installed users.
+
+Package integration and isolated runtime validation
+remain pending.
+
+21.12 DESKTOP DEFAULTS PACKAGE RELEASE 0.1.0-2
+
+The native desktop defaults package has been extended
+with the official CatyOS website shortcut.
+
+The implementation includes:
+
+- Native desktop link
+- Official CatyOS icon
+- Per-user initialization script
+- KDE XDG autostart integration
+- Explicit runtime dependencies
+- Deterministic source archive integration
+
+The existing ISO package registration remains unchanged.
+
+The updated package must be rebuilt, validated, signed
+and published to the shared local package repository.
+
+No integrated ISO build has been performed for this
+release. Graphical runtime validation remains pending.
+
+22. GRUB ARTWORK INTEGRATION
+
+22.1 CANONICAL ARTWORK SOURCE
+
+The original CatyOS GRUB graphical theme is maintained
+in the catyos-artworks repository by Alison Pinto.
+
+Pinned artwork revision:
+48e348f3a14e9d71319a2424e36efce9d8794055
+
+22.2 ASSET SYNCHRONIZATION
+
+The scripts/sync-grub-assets.sh utility imports the
+original theme assets into profile/grub/theme/.
+
+The synchronization process includes:
+
+- Revision-pinned Git asset extraction
+- Required asset validation
+- Byte-for-byte integrity verification
+- SHA256 checksum generation
+- Artwork attribution
+
+22.3 DESIGN PRESERVATION
+
+The original graphical design remains unchanged.
+
+No modifications are made to the theme layout,
+cat illustration, colours, fonts, border graphics
+or selection indicators.
+
+22.4 VALIDATION STATUS
+
+Source integration is performed independently of
+the complete ISO build.
+
+ArchISO asset inclusion, graphical runtime behaviour,
+resolution compatibility and third-party redistribution
+licenses remain subject to validation.
+
+22.5 ARCHISO ASSET INCLUSION VALIDATION
+
+Validation environment:
+
+- ArchISO: 92-1
+- GRUB: 2:2.16-1
+
+The ArchISO _make_bootmode_uefi.grub function
+recursively copies non-configuration files and
+directories from profile/grub/ into the ISO's
+/boot/grub/ directory.
+
+The existing CatyOS theme directory is therefore
+supported by the native ArchISO build mechanism.
+
+Validation results:
+
+- All 16 asset checksums passed.
+- Original theme configuration is byte-for-byte identical.
+- Main GRUB configuration syntax passed.
+- Loopback configuration syntax passed.
+- Recursive theme inclusion mechanism confirmed.
+- No ArchISO modifications required.
+
+Final ISO asset inclusion and graphical runtime
+behaviour remain pending.
+
+Third-party font and icon redistribution rights
+must be verified before public distribution.
+
+23. PRE-BUILD INTEGRATION AND SECURITY AUDIT
+
+23.1 CUSTOM PACKAGE REPOSITORY
+
+The following custom package artifacts are available:
+
+- calamares 3.4.2-2
+- catyos-branding 0.1.0-3
+- catyos-desktop-defaults 0.1.0-2
+- catyos-welcome 0.1.0-1
+
+All four packages have detached signature files.
+
+The shared package repository and ISO-local package
+repository were compared successfully.
+
+Cryptographic signature verification is a separate
+validation requirement.
+
+23.2 PRELIMINARY SECURITY AUDIT
+
+The preliminary audit completed on 1 December 2026.
+
+Results:
+
+- No private key content matches in tracked files.
+- No hardcoded credential matches in tracked files.
+- No tracked compiled package or ISO artifacts detected.
+- Git whitespace validation passed.
+- All 16 GRUB integrity checks passed.
+- Existing GnuPG configuration files require review.
+
+These results do not constitute an exhaustive
+security certification.
+
+23.3 PHYSICAL HARDWARE TESTING STRATEGY
+
+Virtual machine testing has been deferred.
+
+The next CatyOS ISO will be flashed onto an 8 GB
+USB drive for physical live-environment testing.
+
+The host Fedora and Windows bootloaders must not
+be modified during development or live testing.
+
+23.4 WEBSITE STATUS
+
+The official CatyOS website implementation is
+complete for the current development milestone.
+
+23.5 REMAINING VALIDATION
+
+- Extended source security review.
+- Cryptographic package signature verification.
+- Final source repository review.
+- ISO generation and integrity verification.
+- Physical live USB testing.
+- Third-party artwork redistribution rights.
+
+24. CLEAN ISO BUILD PREPARATION
+
+24.1 PREVIOUS BUILD PRESERVATION
+
+Previous ISO images and working directories are
+archived outside the source repositories under:
+
+build-backups/<timestamp>/
+
+This preserves earlier build artifacts for debugging
+and fallback purposes.
+
+24.2 CLEAN BUILD POLICY
+
+Each new development milestone uses a fresh
+ArchISO working directory.
+
+The signed custom package repository is preserved.
+
+Existing build processes and active filesystem
+mounts must be checked before archiving old
+working directories.
+
+24.3 CURRENT DEVELOPMENT MILESTONE
+
+The next ISO integrates:
+
+- CatyOS branding
+- Native CatyOS welcome application
+- CatyOS KDE desktop defaults
+- Official default wallpaper
+- Desktop website shortcut
+- Alison's original GRUB theme
+- Calamares installer
+
+Physical runtime validation remains pending.

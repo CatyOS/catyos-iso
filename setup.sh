@@ -2,8 +2,27 @@
 
 set -euo pipefail
 
+# Standardized host preflight.
+PREFLIGHT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$PREFLIGHT_ROOT/scripts/host-preflight.sh"
+catyos_host_preflight rootful || exit 1
+
+
 CONTAINER="catyos-builder"
-IMAGE="quay.io/toolbx/arch-toolbox:latest"
+# Load the version-controlled container image.
+IMAGE_LOCK="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/config/container-image.lock"
+
+if [[ ! -r "$IMAGE_LOCK" ]]; then
+    echo "ERROR: Container image lock not found." >&2
+    exit 1
+fi
+
+IMAGE="$(cat "$IMAGE_LOCK")"
+
+if [[ ! "$IMAGE" =~ ^quay\.io/toolbx/arch-toolbox@sha256:[a-f0-9]{64}$ ]]; then
+    echo "ERROR: Invalid container image reference." >&2
+    exit 1
+fi
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -23,24 +42,60 @@ done
 
 sudo -v
 
+# Standardized initialization lifecycle.
+source "$PROJECT_ROOT/scripts/initialization-manager.sh"
+source "$PROJECT_ROOT/scripts/reconstruction-manager.sh"
+
+SHARED_REPO="$(dirname "$PROJECT_ROOT")/localrepo"
+
+mkdir -p "$SHARED_REPO"
+
+exec 9>"$SHARED_REPO/.build.lock"
+flock -x 9
+
+# Initialize standardized cache workspace.
+
+source "$PROJECT_ROOT/scripts/cache-manager.sh" || exit 1
+
+catyos_initialize_cache_workspace \
+    "$(dirname "$PROJECT_ROOT")" || exit 1
+
+
 FRESH=0
+BUILDER_ID=""
+
+# Enforce existing container compatibility.
+source "$(dirname "$IMAGE_LOCK")/../scripts/container-manager.sh"
+
+if sudo podman container exists "$CONTAINER"; then
+    catyos_verify_container_image "$CONTAINER" "$IMAGE" sudo podman || exit 1
+fi
 
 if ! sudo podman container exists "$CONTAINER"; then
+
     echo "Creating privileged ISO builder..."
 
-    sudo podman run -d \
+    BUILDER_ID="$(sudo podman run -d \
         --name "$CONTAINER" \
         --privileged \
         -v "$PROJECT_ROOT:/workspace" \
         -w /workspace \
         --entrypoint /bin/bash \
         "$IMAGE" \
-        -c 'exec sleep infinity'
+        -c 'exec sleep infinity')"
 
     FRESH=1
+
+    catyos_verify_container_identity \
+        "$CONTAINER" "$BUILDER_ID" sudo podman || exit 1
 else
     echo "Reusing existing ISO builder."
-    sudo podman start "$CONTAINER" >/dev/null
+    # Standardized container lifecycle.
+    LIFECYCLE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    source "$LIFECYCLE_ROOT/scripts/container-manager.sh"
+    LIFECYCLE_IMAGE="$(cat "$LIFECYCLE_ROOT/config/container-image.lock")"
+    catyos_ensure_container_running \
+        "$CONTAINER" "$LIFECYCLE_IMAGE" sudo podman || exit 1
 fi
 
 PRIVILEGED="$(sudo podman inspect "$CONTAINER" \
@@ -61,22 +116,75 @@ if [[ "$MOUNT_SOURCE" != "$PROJECT_ROOT" ]]; then
     exit 1
 fi
 
-DEPENDENCIES=(archiso gnupg grub)
 
-if [[ "$FRESH" -eq 1 ]] ||
-   ! sudo podman exec "$CONTAINER" \
-        pacman -Q "${DEPENDENCIES[@]}" >/dev/null 2>&1; then
 
-    echo "Installing required ISO dependencies..."
+if [[ "$FRESH" -eq 1 ]]; then
 
-    sudo podman exec "$CONTAINER" \
-        pacman -Syu --needed --noconfirm \
-        "${DEPENDENCIES[@]}"
+    ENVIRONMENT_FP="$(catyos_generate_environment_fingerprint \
+        "$PROJECT_ROOT")"
+
+    catyos_write_initialization_state \
+        "$CONTAINER" "$BUILDER_ID" "$ENVIRONMENT_FP" \
+        incomplete sudo podman || exit 1
+
+# Configure approved repository snapshot.
+(
+    set -euo pipefail
+
+    source "$PROJECT_ROOT/scripts/snapshot-manager.sh"
+
+    SNAPSHOT_CONFIG="$(mktemp)"
+    trap 'rm -f -- "$SNAPSHOT_CONFIG"' EXIT
+
+    catyos_generate_snapshot_pacman_config \
+        "$PROJECT_ROOT/config/repository-snapshot.lock" \
+        > "$SNAPSHOT_CONFIG" || exit 1
+
+    test -s "$SNAPSHOT_CONFIG" || exit 1
+
+    sudo podman exec -i --user 0 "$BUILDER_ID" bash -ec '
+        umask 022
+        temporary="$(mktemp /etc/.catyos-pacman.XXXXXX)"
+        trap '\''rm -f -- "$temporary"'\'' EXIT
+        cat > "$temporary"
+        test -s "$temporary"
+        chmod 644 "$temporary"
+        mv -f "$temporary" /etc/catyos-pacman.conf
+    ' < "$SNAPSHOT_CONFIG" || exit 1
+
+    echo "Approved snapshot configuration installed."
+) || exit 1
+
+
+    # Restore persistent Pacman cache.
+
+    if ! catyos_import_pacman_cache \
+        "$BUILDER_ID" \
+        "$(dirname "$PROJECT_ROOT")" \
+        iso-builder \
+        sudo podman
+    then
+        echo "WARNING: Cache restoration failed." >&2
+        echo "Continuing with normal dependency reconstruction." >&2
+    fi
+
+    catyos_reconstruct_dependencies \
+        --fresh-initialization \
+        "$BUILDER_ID" "$PROJECT_ROOT" \
+        sudo podman || exit 1
+
 else
-    echo "All ISO dependencies already installed."
+
+    BUILDER_ID="$(catyos_get_container_identity \
+        "$CONTAINER" sudo podman)"
+
+    catyos_require_builder_ready \
+        "$BUILDER_ID" "$PROJECT_ROOT" \
+        sudo podman || exit 1
+
 fi
 
-sudo podman exec "$CONTAINER" \
+sudo podman exec "$BUILDER_ID" \
     git config --global --add safe.directory /workspace
 
 mkdir -p \
@@ -87,7 +195,7 @@ mkdir -p \
 test -w "$PROJECT_ROOT/localrepo"
 test -w "$PROJECT_ROOT/.publish"
 
-sudo podman exec "$CONTAINER" \
+sudo podman exec "$BUILDER_ID" \
     bash -c '
         set -e
         command -v mkarchiso
@@ -96,5 +204,47 @@ sudo podman exec "$CONTAINER" \
         command -v gpg
         test -w /workspace
     '
+
+# Final initialization validation.
+
+catyos_verify_container_identity \
+    "$CONTAINER" "$BUILDER_ID" sudo podman || exit 1
+
+if [[ "$FRESH" -eq 1 ]]; then
+
+    catyos_verify_builder_environment \
+        "$BUILDER_ID" "$PROJECT_ROOT" \
+        sudo podman || exit 1
+
+    test "$ENVIRONMENT_FP" = \
+        "$(catyos_generate_environment_fingerprint "$PROJECT_ROOT")"
+
+    catyos_write_initialization_state \
+        "$CONTAINER" "$BUILDER_ID" "$ENVIRONMENT_FP" \
+        ready sudo podman || exit 1
+
+fi
+
+catyos_require_builder_ready \
+    "$CONTAINER" "$PROJECT_ROOT" \
+    sudo podman || exit 1
+
+# Preserve fresh builder Pacman cache.
+
+source "$PROJECT_ROOT/scripts/cache-incremental.sh" || exit 1
+
+if [[ "$FRESH" -eq 1 ]]; then
+
+    if ! catyos_export_pacman_cache_incremental \
+        "$BUILDER_ID" \
+        "$(dirname "$PROJECT_ROOT")" \
+        iso-builder \
+        sudo podman
+    then
+        echo "WARNING: Persistent cache export failed." >&2
+        echo "Builder readiness is unaffected." >&2
+    fi
+
+fi
 
 echo "===== ISO BUILDER READY ====="

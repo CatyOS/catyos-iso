@@ -3402,3 +3402,36 @@ Full runtime validation and Fedora/Kubuntu
 cross-host acceptance testing remain pending.
 
 Public release readiness is not yet established.
+
+## Desktop and Boot Refinements
+
+The GRUB theme uses relative component positioning
+and graphics resolution fallbacks.
+
+The KDE application launcher uses the official
+CatyOS favicon artwork through the desktop-defaults
+package.
+
+The default wallpaper and ten additional wallpapers
+are synchronized with the canonical artworks repository.
+
+Fastfetch configuration and physical desktop
+validation remain pending.
+
+## Fastfetch and Wallpaper Refinements
+
+Fastfetch retains its existing system information
+modules and uses a CatyOS paw text logo instead
+of the upstream Arch Linux logo.
+
+The CatyOS global theme provides the native default
+wallpaper configuration.
+
+All ten additional wallpapers match their canonical
+artwork sources.
+
+The legacy wallpaper autostart remains disabled
+to avoid unnecessary wallpaper overrides.
+
+Physical desktop and terminal validation remain
+pending.

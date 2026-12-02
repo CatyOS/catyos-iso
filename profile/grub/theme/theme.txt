@@ -4,19 +4,19 @@ terminal-font: "Unifont Regular 16"
 
 # Thin white rectangular border around menu and cat illustration
 + image {
-    left = 41
-    top = 169
-    width = 949
-    height = 417
+    left = 5%
+    top = 5%
+    width = 90%
+    height = 90%
     file = "border.png"
 }
 
 # Compact boot menu inset within the border
 + boot_menu {
-    left = 64
-    top = 212
-    width = 452
-    height = 328
+    left = 8%
+    top = 15%
+    width = 45%
+    height = 68%
 
     item_font = "Unifont Regular 16"
     selected_item_font = "Unifont Regular 16"
@@ -38,19 +38,19 @@ terminal-font: "Unifont Regular 16"
 
 # White cat illustration on the right
 + image {
-    left = 590
-    top = 192
-    width = 365
-    height = 340
+    left = 56%
+    top = 16%
+    width = 35%
+    height = 64%
     file = "cat-art.png"
 }
 
 # Minimal CatyOS branding inside the border
 + label {
-    left = 61
-    top = 552
-    width = 909
-    height = 16
+    left = 8%
+    top = 87%
+    width = 84%
+    height = 6%
     align = "center"
     font = "Unifont Regular 16"
     color = "#FFFFFF"

@@ -51,7 +51,24 @@ SHARED_REPO="$(dirname "$PROJECT_ROOT")/localrepo"
 mkdir -p "$SHARED_REPO"
 
 exec 9>"$SHARED_REPO/.build.lock"
-flock -x 9
+# Bounded repository lock acquisition.
+LOCK_TIMEOUT="${CATYOS_LOCK_TIMEOUT:-120}"
+
+if [[ ! "$LOCK_TIMEOUT" =~ ^[1-9][0-9]*$ ]]; then
+    echo "ERROR: Invalid CATYOS_LOCK_TIMEOUT." >&2
+    exit 1
+fi
+
+echo "Acquiring shared CatyOS repository lock..."
+
+if ! flock -x -w "$LOCK_TIMEOUT" 9; then
+    echo "ERROR: Unable to acquire repository lock." >&2
+    echo "Another build or container may hold the lock." >&2
+    echo "Inspect active locks using lslocks." >&2
+    exit 1
+fi
+
+echo "Repository lock acquired: PASS"
 
 # Initialize standardized cache workspace.
 
@@ -75,7 +92,7 @@ if ! sudo podman container exists "$CONTAINER"; then
 
     echo "Creating privileged ISO builder..."
 
-    BUILDER_ID="$(sudo podman run -d \
+    BUILDER_ID="$(9>&- sudo podman run -d \
         --name "$CONTAINER" \
         --privileged \
         -v "$PROJECT_ROOT:/workspace" \
@@ -118,14 +135,76 @@ fi
 
 
 
+# Recover interrupted builder initialization.
+
+RESUME=0
+
+ENVIRONMENT_FP="$(catyos_generate_environment_fingerprint \
+    "$PROJECT_ROOT")" || exit 1
+
+if [[ "$FRESH" -eq 0 ]]; then
+
+    BUILDER_ID="$(catyos_get_container_identity \
+        "$CONTAINER" sudo podman)" || exit 1
+
+    INITIALIZATION_STATE="$(
+        catyos_classify_builder_initialization \
+            "$BUILDER_ID" "$ENVIRONMENT_FP" sudo podman
+    )" || exit 1
+
+    case "$INITIALIZATION_STATE" in
+
+        ready)
+            echo "Existing initialization state: ready"
+            ;;
+
+        incomplete)
+            echo "Interrupted builder initialization detected."
+
+            # Reject recovery when other container processes are active.
+
+            PROCESS_LIST="$(
+                sudo podman top "$BUILDER_ID" pid
+            )" || exit 1
+
+            if ! awk '
+                NR > 1 && $1 != "1" { busy = 1 }
+                END { exit (NR < 2 || busy) }
+            ' <<< "$PROCESS_LIST"
+            then
+                echo "ERROR: Builder is not idle." >&2
+                echo "$PROCESS_LIST" >&2
+                exit 1
+            fi
+
+            sudo podman exec --user 0 "$BUILDER_ID" \
+                bash -ec 'test ! -e /var/lib/pacman/db.lck' \
+                || exit 1
+
+            RESUME=1
+            FRESH=1
+
+            echo "Resuming validated incomplete initialization."
+            ;;
+
+        *)
+            echo "ERROR: Unexpected initialization state." >&2
+            exit 1
+            ;;
+
+    esac
+
+fi
+
 if [[ "$FRESH" -eq 1 ]]; then
 
-    ENVIRONMENT_FP="$(catyos_generate_environment_fingerprint \
-        "$PROJECT_ROOT")"
+    if [[ "$RESUME" -eq 0 ]]; then
 
-    catyos_write_initialization_state \
-        "$CONTAINER" "$BUILDER_ID" "$ENVIRONMENT_FP" \
-        incomplete sudo podman || exit 1
+        catyos_write_initialization_state \
+            "$CONTAINER" "$BUILDER_ID" "$ENVIRONMENT_FP" \
+            incomplete sudo podman || exit 1
+
+    fi
 
 # Configure approved repository snapshot.
 (

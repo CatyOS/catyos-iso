@@ -65,7 +65,24 @@ SHARED_REPO="$(dirname "$PROJECT_ROOT")/localrepo"
 test -d "$SHARED_REPO"
 
 exec 9>"$SHARED_REPO/.build.lock"
-flock -x 9
+# Bounded repository lock acquisition.
+LOCK_TIMEOUT="${CATYOS_LOCK_TIMEOUT:-120}"
+
+if [[ ! "$LOCK_TIMEOUT" =~ ^[1-9][0-9]*$ ]]; then
+    echo "ERROR: Invalid CATYOS_LOCK_TIMEOUT." >&2
+    exit 1
+fi
+
+echo "Acquiring shared CatyOS repository lock..."
+
+if ! flock -x -w "$LOCK_TIMEOUT" 9; then
+    echo "ERROR: Unable to acquire repository lock." >&2
+    echo "Another build or container may hold the lock." >&2
+    echo "Inspect active locks using lslocks." >&2
+    exit 1
+fi
+
+echo "Repository lock acquired: PASS"
 
 # Verify committed repository generation.
 

@@ -311,3 +311,77 @@ catyos_require_builder_ready() (
 
     echo "$container: Builder readiness PASS"
 )
+
+
+# Classify an existing builder initialization record.
+
+catyos_classify_builder_initialization() (
+    set -euo pipefail
+
+    local identity="${1:?Container identity required}"
+    local fingerprint="${2:?Fingerprint required}"
+
+    shift 2
+
+    local -a runtime=("$@")
+    local temporary
+
+    temporary="$(mktemp)" || exit 1
+    trap 'rm -f -- "$temporary"' EXIT
+
+    "${runtime[@]}" exec --user 0 "$identity" bash -ec '
+        directory=/var/lib/catyos-builder
+        record="$directory/initialization.state"
+
+        if [[ ! -e "$record" && ! -L "$record" ]]; then
+            echo "ERROR: Initialization record missing." >&2
+            exit 1
+        fi
+
+        test ! -L "$directory"
+        test ! -L "$record"
+        test -f "$record"
+
+        cat "$record"
+    ' > "$temporary" || exit 1
+
+    for state in ready incomplete
+    do
+        if catyos_validate_initialization_record \
+            "$temporary" "$identity" "$fingerprint" "$state" \
+            >/dev/null 2>&1
+        then
+            printf '%s\n' "$state"
+            exit 0
+        fi
+    done
+
+    python3 - "$temporary" "$identity" "$fingerprint" <<'PYTHON'
+from pathlib import Path
+import re
+import sys
+
+record = Path(sys.argv[1]).read_text()
+identity, fingerprint = sys.argv[2:]
+
+match = re.fullmatch(
+    r"container_id=([a-f0-9]{64})\n"
+    r"environment_sha256=([a-f0-9]{64})\n"
+    r"state=(ready|incomplete)\n",
+    record
+)
+
+if not match:
+    raise SystemExit("ERROR: Malformed initialization record.")
+
+if match.group(1) != identity:
+    raise SystemExit("ERROR: Initialization container identity mismatch.")
+
+if match.group(2) != fingerprint:
+    raise SystemExit("ERROR: Initialization environment fingerprint mismatch.")
+
+raise SystemExit("ERROR: Initialization record validation failed.")
+PYTHON
+
+    exit 1
+)

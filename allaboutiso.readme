@@ -3435,3 +3435,116 @@ to avoid unnecessary wallpaper overrides.
 
 Physical desktop and terminal validation remain
 pending.
+
+## Cross-host Build Lock Management
+
+The CatyOS build infrastructure uses exclusive
+repository locks to prevent concurrent modifications.
+
+Cross-host testing on Kubuntu exposed a lock
+inheritance issue involving persistent Podman
+monitoring processes.
+
+Repository lock acquisition now uses a bounded
+timeout instead of indefinite waiting.
+
+The default timeout is 120 seconds and can be
+configured through CATYOS_LOCK_TIMEOUT.
+
+Persistent container processes must not inherit
+the host repository lock descriptor.
+
+Container descriptor isolation and initialization
+recovery integration remain under development.
+
+### Cross-host Lock Regression Test Results
+
+The repository lock inheritance correction was
+implemented in both package and ISO setup scripts
+and their shared container lifecycle manager.
+
+The following tests passed on the Fedora host:
+
+- Exclusive repository lock acquisition.
+- Concurrent lock acquisition rejection.
+- Child process descriptor isolation.
+- Actual rootless Podman container creation.
+- Actual rootless Podman container restart.
+- Repository lock release while the container remains running.
+
+The temporary test container was removed without
+modifying the existing CatyOS builder containers.
+
+Rootful Podman regression testing and Kubuntu
+end-to-end acceptance testing remain pending.
+
+## Interrupted Builder Initialization Recovery
+
+Existing builder containers are classified using their
+initialization records, complete container identities
+and approved environment fingerprints.
+
+A valid incomplete initialization can resume through
+the original dependency reconstruction workflow.
+
+Recovery preserves existing containers and caches.
+
+Missing, malformed or incompatible initialization
+records are rejected with specific diagnostics.
+
+Recovery requires an idle builder and the absence
+of an active Pacman transaction lock.
+
+The existing incomplete record is preserved during
+recovery and is never automatically promoted to ready.
+
+Successful completion still requires full dependency,
+environment and container identity verification.
+
+Synthetic initialization classification tests passed.
+
+Actual interrupted initialization recovery and
+cross-host acceptance testing remain pending.
+
+### Existing Fedora Builder Regression Validation
+
+Both package and ISO setup entry points passed
+integrated regression testing on Fedora.
+
+Existing builder containers were reused and
+their initialization records and approved
+dependency environments were validated.
+
+The shared repository lock was successfully
+released after each setup operation.
+
+The lock inheritance correction preserves
+normal existing-builder operation.
+
+Full interrupted dependency reconstruction and
+fresh Kubuntu acceptance testing remain pending.
+
+### Build Lock Timeout and Recovery Safeguards
+
+Repository lock acquisition uses a configurable
+timeout to prevent indefinite waiting.
+
+Existing ready builders must pass container identity,
+environment fingerprint and dependency verification.
+
+Interrupted initialization can resume only when its
+incomplete record matches the approved environment.
+
+Missing, malformed and incompatible records remain
+rejected.
+
+Active Pacman transactions prevent reconstruction.
+
+The implementation preserves existing containers,
+persistent caches and published package artifacts.
+
+Bounded lock waiting and existing builder readiness
+validation passed on Fedora.
+
+Actual interrupted dependency reconstruction and
+Kubuntu end-to-end acceptance testing remain pending.

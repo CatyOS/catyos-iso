@@ -1,7 +1,36 @@
 #!/usr/bin/env bash
+set -euo pipefail
+
+MODE=normal
+case "${1:-}" in
+    --help|-h)
+        if [[ $# -ne 1 ]]; then echo 'ERROR: Too many arguments.' >&2; exit 2; fi
+        printf '%s\n' 'CatyOS ISO Builder Setup' 'Usage: ./setup.sh [--verbose|--quiet|--help]' 'Default: structured stages; --verbose: full output; --quiet: diagnostics and summary.' 'Detailed operation logs are retained in every mode.'
+        exit 0 ;;
+    --verbose) MODE=verbose ;;
+    --quiet) MODE=quiet ;;
+    '') ;;
+    *) echo "ERROR: Unknown option: $1" >&2; exit 2 ;;
+esac
+if [[ $# -gt 1 ]]; then echo 'ERROR: Too many arguments.' >&2; exit 2; fi
+
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+LOG_DIR="$(dirname "$PROJECT_ROOT")/.catyos-logs/iso"
+START_TIME=$SECONDS
+umask_saved=$(umask)
+mkdir -p "$LOG_DIR"
+OPERATION_LOG="$(mktemp "$LOG_DIR/setup-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXXXX.log")"
+umask "$umask_saved"
+printf '%s\n' '========================================' 'CatyOS ISO Builder Setup' "Output mode: $MODE" "Log: $OPERATION_LOG"
+
+# Run the original operation in an isolated shell environment.
+# Capture every pipeline status without suppressing errexit in the operation.
+set +e
+(
 
 set -euo pipefail
 
+echo "[STAGE] Host environment verification"
 # Standardized host preflight.
 PREFLIGHT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$PREFLIGHT_ROOT/scripts/host-preflight.sh"
@@ -42,6 +71,7 @@ done
 
 sudo -v
 
+echo "[STAGE] Initialization lifecycle preparation"
 # Standardized initialization lifecycle.
 source "$PROJECT_ROOT/scripts/initialization-manager.sh"
 source "$PROJECT_ROOT/scripts/reconstruction-manager.sh"
@@ -70,6 +100,7 @@ fi
 
 echo "Repository lock acquired: PASS"
 
+echo "[STAGE] Persistent cache initialization"
 # Initialize standardized cache workspace.
 
 source "$PROJECT_ROOT/scripts/cache-manager.sh" || exit 1
@@ -81,6 +112,7 @@ catyos_initialize_cache_workspace \
 FRESH=0
 BUILDER_ID=""
 
+echo "[STAGE] Container compatibility verification"
 # Enforce existing container compatibility.
 source "$(dirname "$IMAGE_LOCK")/../scripts/container-manager.sh"
 
@@ -107,6 +139,7 @@ if ! sudo podman container exists "$CONTAINER"; then
         "$CONTAINER" "$BUILDER_ID" sudo podman || exit 1
 else
     echo "Reusing existing ISO builder."
+    echo "[STAGE] Builder container readiness"
     # Standardized container lifecycle.
     LIFECYCLE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
     source "$LIFECYCLE_ROOT/scripts/container-manager.sh"
@@ -135,6 +168,7 @@ fi
 
 
 
+echo "[STAGE] Initialization state verification"
 # Recover interrupted builder initialization.
 
 RESUME=0
@@ -206,6 +240,7 @@ if [[ "$FRESH" -eq 1 ]]; then
 
     fi
 
+echo "[STAGE] Approved repository snapshot configuration"
 # Configure approved repository snapshot.
 (
     set -euo pipefail
@@ -235,6 +270,7 @@ if [[ "$FRESH" -eq 1 ]]; then
 ) || exit 1
 
 
+    echo "[STAGE] Persistent package cache restoration"
     # Restore persistent Pacman cache.
 
     if ! catyos_import_pacman_cache \
@@ -284,6 +320,7 @@ sudo podman exec "$BUILDER_ID" \
         test -w /workspace
     '
 
+echo "[STAGE] Final builder readiness verification"
 # Final initialization validation.
 
 catyos_verify_container_identity \
@@ -308,6 +345,7 @@ catyos_require_builder_ready \
     "$CONTAINER" "$PROJECT_ROOT" \
     sudo podman || exit 1
 
+echo "[STAGE] Persistent package cache preservation"
 # Preserve fresh builder Pacman cache.
 
 source "$PROJECT_ROOT/scripts/cache-incremental.sh" || exit 1
@@ -327,3 +365,43 @@ if [[ "$FRESH" -eq 1 ]]; then
 fi
 
 echo "===== ISO BUILDER READY ====="
+
+) 2>&1 | tee "$OPERATION_LOG" | awk -v mode="$MODE" '
+{
+    line=tolower($0)
+    if (mode == "verbose" || line ~ /warning|warn:|error|fatal|failed/ ||
+        (mode == "normal" && ($0 ~ /^\[STAGE\]/ || $0 ~ /: PASS$/ ||
+        $0 ~ /^=====.*=====$/ || $0 ~ /^Target generation:/ ||
+        $0 ~ /^Committed repository generation:/ || $0 ~ /^Creating / ||
+        $0 ~ /^Reusing / || $0 ~ /^Resuming / || $0 ~ /^Existing initialization state:/))) {
+        print
+        fflush()
+    }
+}'
+PIPE_RESULTS=("${PIPESTATUS[@]}")
+set -e
+STATUS=0
+for result in "${PIPE_RESULTS[@]}"; do
+    if [[ "$result" -ne 0 ]]; then STATUS=$result; break; fi
+done
+ELAPSED=$((SECONDS - START_TIME))
+WARNING_COUNT="$(grep -icE 'warning|warn:' "$OPERATION_LOG" || true)"
+printf '\n%s\n' '========================================' 'Operation Summary'
+if [[ "$STATUS" -eq 0 ]]; then
+    echo 'Result: SUCCESS'
+else
+    echo 'Result: FAILED'
+    echo "Exit code: $STATUS"
+fi
+printf 'Duration: %02dh %02dm %02ds\n' "$((ELAPSED / 3600))" "$((ELAPSED % 3600 / 60))" "$((ELAPSED % 60))"
+echo "Warning matches: $WARNING_COUNT"
+echo "Detailed log: $OPERATION_LOG"
+if [[ "$WARNING_COUNT" -gt 0 ]]; then
+    echo 'Warning summary:'
+    grep -iE 'warning|warn:' "$OPERATION_LOG" | sort -u | tail -20 || true
+fi
+if [[ "$STATUS" -ne 0 ]]; then
+    echo 'Last 25 diagnostic lines:'
+    tail -25 "$OPERATION_LOG" || true
+fi
+exit "$STATUS"

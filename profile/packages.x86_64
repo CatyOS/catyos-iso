@@ -151,6 +151,9 @@ wireplumber
 mesa
 xorg-xwayland
 
+# Graphical boot
+plymouth
+
 # Utilities
 git
 wget

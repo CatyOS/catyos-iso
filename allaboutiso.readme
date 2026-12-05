@@ -3548,3 +3548,151 @@ validation passed on Fedora.
 
 Actual interrupted dependency reconstruction and
 Kubuntu end-to-end acceptance testing remain pending.
+
+## CatyOS Graphical Live Boot
+
+Normal boot parameters:
+
+    copytoram=n quiet splash
+
+Normal live boot operates directly from the boot
+medium instead of copying the complete compressed
+filesystem into RAM.
+
+The boot medium must remain connected throughout
+the live session.
+
+Plymouth provides native graphical startup using
+early kernel mode setting.
+
+The existing ArchISO initramfs architecture and
+compression configuration are preserved.
+
+Normal boot configuration is consistent across:
+
+- UEFI GRUB
+- GRUB loopback
+- Legacy BIOS Syslinux
+
+Safe Graphics retains nomodeset and disables
+Plymouth for graphics troubleshooting.
+
+Existing accessibility, PXE, Windows Boot Manager,
+memory testing and firmware options are preserved.
+
+The standard Plymouth spinner theme is used
+temporarily pending original CatyOS branding.
+
+Physical boot validation remains pending.
+
+### Plymouth Theme Integration
+
+CatyOS reuses the native Plymouth spinner animation
+with an original CatyOS watermark.
+
+The original artwork and optimized boot watermark
+are maintained in catyos-artworks/desktop/plymouth.
+
+Fedora desktop preview testing identified a graphics
+renderer limitation involving DRM device discovery.
+
+The Fedora default Plymouth theme was restored.
+
+Actual graphical rendering, watermark installation
+order and initramfs inclusion require validation
+during the final ISO build and physical USB boot.
+
+## Live Environment Service Optimization
+
+Cloud-init is disabled for normal desktop live
+sessions through its native disable configuration.
+
+The SSH server is no longer enabled automatically.
+OpenSSH remains available for optional manual use.
+
+NetworkManager, Bluetooth, ModemManager, time
+synchronization, accessibility and hardware-specific
+virtualization services are retained.
+
+Package-owned Plymouth assets must not be overwritten
+without accounting for ArchISO installation order.
+
+A dedicated CatyOS theme integration is planned
+to preserve upstream package integrity.
+
+Physical boot and offline operation validation
+remain pending.
+
+## Build Terminal Experience
+
+The CatyOS ISO build entry point supports:
+
+    ./build.sh
+    ./build.sh --verbose
+    ./build.sh --quiet
+    ./build.sh --help
+
+Default mode displays structured build stages.
+
+Verbose mode displays complete technical output.
+
+Quiet mode displays recognized warnings, errors
+and the final execution summary.
+
+Persistent host diagnostic logs are stored under:
+
+    ../.catyos-logs/iso/
+
+Native ArchISO session logs remain available under:
+
+    build/sessions/<session-id>/build.log
+
+The build summary reports execution duration,
+warning matches, exit status and artifact location.
+
+Terminal filtering does not modify the authoritative
+technical logs.
+
+Existing repository protection, dependency checks,
+session lifecycle management and transactional
+artifact publication are retained.
+
+Successful completed sessions no longer display
+unnecessary publication recovery warnings.
+
+Integrated build and interruption testing remain
+pending.
+
+## Builder Snapshot Integrity
+
+Legacy builder containers created before the
+December 2, 2026 infrastructure changes may lack
+the approved snapshot configuration.
+
+Builder environment verification now compares
+/etc/catyos-pacman.conf against the deterministic
+configuration generated from repository-snapshot.lock.
+
+Missing, invalid or mismatched configurations
+cause readiness verification to fail.
+
+Existing Fedora builder configurations were restored
+without recreating containers, changing installed
+dependencies or modifying initialization records.
+
+
+## Final Live Boot Theme Integration
+
+CatyOS uses a dedicated Plymouth theme located at:
+
+    /usr/share/plymouth/themes/catyos/
+
+The live theme combines native Arch Plymouth
+animation assets with original CatyOS artwork.
+
+Upstream package-owned spinner files are preserved.
+
+The CatyOS theme is selected through plymouthd.conf.
+
+Physical graphical boot and initramfs inclusion
+remain subject to final validation.

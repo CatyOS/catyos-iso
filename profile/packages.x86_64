@@ -184,3 +184,10 @@ catyos-welcome
 
 # KDE phone and desktop integration
 kdeconnect
+linux-firmware-qlogic
+linux-firmware-liquidio
+linux-firmware-mellanox
+linux-firmware-nfp
+linux-firmware-qcom
+alsa-firmware
+alsa-ucm-conf

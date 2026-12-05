@@ -3696,3 +3696,42 @@ The CatyOS theme is selected through plymouthd.conf.
 
 Physical graphical boot and initramfs inclusion
 remain subject to final validation.
+
+## FHS and XDG Compliance
+
+CatyOS public commands are located under /usr/bin.
+Internal live desktop helpers reside in /usr/lib/catyos.
+
+Wallpaper initialization uses XDG_STATE_HOME.
+Live welcome session markers use XDG_RUNTIME_DIR.
+
+Upstream ArchISO helper locations are preserved.
+Existing autostart policies remain unchanged.
+
+Integrated runtime validation is deferred.
+
+## Issue 04 - Hardware and Firmware Coverage
+
+CatyOS adopts maximum official firmware coverage
+for supported x86-64 hardware.
+
+All optional firmware groups associated with the
+Arch Linux linux-firmware meta-package are included.
+
+Additional ALSA firmware and UCM configurations
+provide broader audio hardware support.
+
+Intel and AMD microcode and SOF firmware are retained.
+
+The existing portable initramfs configuration,
+native kernel drivers and automatic udev hardware
+detection remain unchanged.
+
+No third-party firmware, forced kernel modules
+or custom hardware detection services are introduced.
+
+Package availability is checked against the
+approved 2026/11/29 repository snapshot.
+
+Physical hardware validation and final ISO size
+measurement remain pending.

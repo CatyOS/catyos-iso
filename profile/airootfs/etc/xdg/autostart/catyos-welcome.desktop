@@ -2,7 +2,7 @@
 Type=Application
 Name=CatyOS Welcome
 Comment=Choose whether to try or install CatyOS
-Exec=/usr/local/bin/catyos-welcome-autostart
+Exec=/usr/lib/catyos/welcome-autostart
 Terminal=false
 OnlyShowIn=KDE;
 NoDisplay=true

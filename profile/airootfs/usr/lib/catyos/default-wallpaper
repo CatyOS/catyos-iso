@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+[[ "$EUID" -ne 0 ]] || exit 0
+
+STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
+
+if [[ "$STATE_HOME" != /* ]]; then
+    STATE_HOME="$HOME/.local/state"
+fi
+
+STATE_DIR="$STATE_HOME/catyos"
+MARKER="$STATE_DIR/wallpaper-initialized"
+
+[[ ! -e "$MARKER" ]] || exit 0
+
+mkdir -p -- "$STATE_DIR"
+
+sleep 5
+
+if plasma-apply-wallpaperimage \
+    --fill-mode preserveAspectCrop \
+    /usr/share/wallpapers/CatyOS/catyos-default.png
+then
+    touch -- "$MARKER"
+else
+    exit 1
+fi

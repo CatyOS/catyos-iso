@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+# Restrict automatic launch to the live session.
+
+mountpoint -q /run/archiso/bootmnt || exit 0
+
+[[ "$(id -un)" == "live" ]] || exit 0
+[[ "$EUID" -ne 0 ]] || exit 0
+
+RUNTIME="${XDG_RUNTIME_DIR:-}"
+
+[[ "$RUNTIME" = /* ]] || exit 0
+[[ -d "$RUNTIME" ]] || exit 0
+[[ -O "$RUNTIME" ]] || exit 0
+
+umask 077
+
+STATE="$RUNTIME/catyos/welcome"
+BOOT_ID="$(cat /proc/sys/kernel/random/boot_id)"
+
+mkdir -p -- "$STATE"
+
+MARKER="$STATE/$BOOT_ID"
+
+# Prevent repeated or concurrent automatic launches.
+
+mkdir -- "$MARKER" 2>/dev/null || exit 0
+
+if ! /usr/bin/catyos-welcome; then
+    rmdir -- "$MARKER" 2>/dev/null || true
+    exit 1
+fi

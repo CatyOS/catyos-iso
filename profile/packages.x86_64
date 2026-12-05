@@ -191,3 +191,5 @@ linux-firmware-nfp
 linux-firmware-qcom
 alsa-firmware
 alsa-ucm-conf
+nftables
+polkit

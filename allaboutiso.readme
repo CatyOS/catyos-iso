@@ -3735,3 +3735,28 @@ approved 2026/11/29 repository snapshot.
 
 Physical hardware validation and final ISO size
 measurement remain pending.
+
+## Issue 05 - Graphics Compatibility and Recovery
+
+CatyOS retains a universal graphics foundation using
+native Linux kernel drivers, official firmware, Mesa,
+KDE Wayland and XWayland.
+
+Hardware-specific Vulkan packages, video acceleration
+packages and NVIDIA vendor drivers will be managed
+through the planned Hardware Assistant in Help Center
+(GitHub Issue #11).
+
+No global GPU blacklisting or forced driver selection
+is introduced.
+
+A non-graphical troubleshooting console is available
+as a boot menu entry in UEFI, BIOS and loopback modes.
+
+Calamares uses its mkinitcpio-compatible initcpiocfg
+and initcpio modules instead of unavailable alternative
+initramfs modules.
+
+Physical GPU compatibility, console authentication,
+installed-system initramfs configuration and full
+installation testing remain pending.

@@ -3760,3 +3760,30 @@ initramfs modules.
 Physical GPU compatibility, console authentication,
 installed-system initramfs configuration and full
 installation testing remain pending.
+
+## Issue 06 - Networking and Connectivity
+
+NetworkManager is the primary network manager.
+
+Competing ArchISO systemd-networkd activation
+and interface configurations are removed.
+
+DNS resolution uses systemd-resolved.
+The default wireless backend is wpa_supplicant.
+
+Bluetooth, mobile broadband, USB tethering and
+KDE Connect support are retained.
+
+Nftables and PolicyKit support connection sharing
+and authorized desktop network management.
+
+Upstream cryptographic defaults are preserved.
+The builder demonstrates support for ML-KEM and
+hybrid post-quantum key exchange algorithms.
+
+No custom cryptographic implementation or global
+RSA restrictions are introduced.
+
+Physical connectivity, suspend/resume recovery,
+hotspot functionality and negotiated cryptographic
+security require final integrated testing.

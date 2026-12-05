@@ -13,6 +13,8 @@ PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 cd "$PROJECT_ROOT"
 
+echo "[STAGE] ISO build environment verification"
+
 for command in mkarchiso xorriso sha256sum python3 flock
 do
     command -v "$command" >/dev/null || exit 1
@@ -44,6 +46,8 @@ do
 done
 
 # Recover unfinished artifact publications.
+
+echo "[STAGE] Previous build session verification"
 
 (
     shopt -s nullglob
@@ -84,11 +88,12 @@ catyos_recover_interrupted_sessions \
     "$PROJECT_ROOT" \
     --exclusive-lifecycle-lock || exit 1
 
+echo "[STAGE] Build session initialization"
+
 SESSION="$(
     catyos_create_iso_session "$PROJECT_ROOT"
 )" || exit 1
 
-echo "===== CATYOS ISO BUILD SESSION ====="
 echo "Session: ${SESSION##*/}"
 echo "Directory: $SESSION"
 
@@ -107,11 +112,18 @@ finalize_session() {
             "$PROJECT_ROOT" "$SESSION"
     )" || exit "$status"
 
+    # Successful publication requires no recovery warning.
+
+    if [[ "$status" -eq 0 &&
+          "$current" == COMPLETED ]]; then
+        exit 0
+    fi
+
     if [[ -e "$SESSION/publication.pending" ||
           -e "$SESSION/publication.complete" ]]
     then
 
-        echo "Publication state retained for recovery." >&2
+        echo "WARNING: Publication state retained for recovery." >&2
 
         exit "$status"
 
@@ -131,7 +143,7 @@ finalize_session() {
     esac
 
     if [[ "$status" -ne 0 ]]; then
-        echo "ISO session failed or interrupted." >&2
+        echo "ERROR: ISO session failed or interrupted." >&2
         echo "Diagnostic directory: $SESSION" >&2
     fi
 
@@ -143,6 +155,8 @@ trap finalize_session EXIT
 trap 'FINAL_STATE=INTERRUPTED; exit 130' INT
 trap 'FINAL_STATE=INTERRUPTED; exit 143' TERM
 trap 'FINAL_STATE=INTERRUPTED; exit 129' HUP
+
+echo "[STAGE] Build profile preparation"
 
 catyos_transition_iso_session \
     "$PROJECT_ROOT" "$SESSION" PREPARING
@@ -157,7 +171,9 @@ test ! -L "$SESSION/work"
 catyos_transition_iso_session \
     "$PROJECT_ROOT" "$SESSION" BUILDING
 
-echo "===== STARTING ISOLATED ARCHISO BUILD ====="
+echo "[STAGE] ArchISO image generation"
+
+# Preserve complete native ArchISO output.
 
 mkarchiso -v \
     -C "$SESSION/pacman.conf" \
@@ -165,6 +181,8 @@ mkarchiso -v \
     -o "$SESSION/output" \
     "$PROJECT_ROOT/profile" \
     2>&1 | tee "$SESSION/build.log"
+
+echo "[STAGE] ISO artifact validation"
 
 catyos_transition_iso_session \
     "$PROJECT_ROOT" "$SESSION" VALIDATING
@@ -174,6 +192,8 @@ ARTIFACT="$(
 )" || exit 1
 
 # Transactional ISO artifact publication.
+
+echo "[STAGE] Validated artifact publication"
 
 PUBLISHED="$(
     catyos_publish_validated_iso \
@@ -195,4 +215,5 @@ echo "Checksum: $PUBLISHED.sha256"
 ls -lh "$PUBLISHED" "$PUBLISHED.sha256"
 
 # Explicit ISO artifact identification.
+
 printf "CATYOS_BUILD_ARTIFACT=%s\n" "${PUBLISHED##*/}"

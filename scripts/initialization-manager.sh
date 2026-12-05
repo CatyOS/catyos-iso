@@ -249,6 +249,33 @@ catyos_verify_builder_environment() (
     catyos_verify_container_image \
         "$identity" "$image" "${runtime[@]}" || exit 1
 
+    # Verify actual snapshot configuration against the approved lock.
+    source "$project/scripts/snapshot-manager.sh" || exit 1
+
+    temporary="$(mktemp -d)" || exit 1
+    trap 'rm -rf -- "$temporary"' EXIT
+
+    catyos_generate_snapshot_pacman_config \
+        "$project/config/repository-snapshot.lock" \
+        > "$temporary/expected" || exit 1
+
+    if ! "${runtime[@]}" exec --user 0 "$identity" bash -ec '
+        target=/etc/catyos-pacman.conf
+        test ! -L "$target"
+        test -f "$target"
+        cat "$target"
+    ' > "$temporary/actual"; then
+        echo "ERROR: Builder snapshot configuration unavailable or invalid." >&2
+        exit 1
+    fi
+
+    if ! cmp -s "$temporary/expected" "$temporary/actual"; then
+        echo "ERROR: Builder snapshot configuration differs from approved lock." >&2
+        exit 1
+    fi
+
+    echo "$container: Snapshot configuration integrity PASS"
+
     catyos_manage_dependencies \
         --check "$identity" \
         "$project/config/dependencies.lock" \

@@ -2,7 +2,7 @@
 Type=Application
 Name=Install CatyOS
 Comment=Install CatyOS to your computer
-Exec=/usr/local/bin/catyos-installer
+Exec=/usr/bin/catyos-installer
 Icon=calamares
 Terminal=false
 Categories=System;

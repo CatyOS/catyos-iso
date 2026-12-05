@@ -2,6 +2,6 @@
 Hidden=true
 Type=Application
 Name=CatyOS Default Wallpaper
-Exec=/usr/local/bin/catyos-default-wallpaper
+Exec=/usr/lib/catyos/default-wallpaper
 OnlyShowIn=KDE;
 X-KDE-autostart-phase=2

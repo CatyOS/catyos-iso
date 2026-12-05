@@ -15,8 +15,8 @@ airootfs_image_tool_options=('-comp' 'xz' '-Xbcj' 'x86,arm64' '-b' '1M' '-Xdict-
 bootstrap_tarball_compression=('zstd' '-c' '-T0' '--auto-threads=logical' '--long' '-19')
 kernel_params_aarch64="clk_ignore_unused pd_ignore_unused arm64.nopauth"
 declare -A file_permissions=(
-  ["/usr/local/bin/catyos-installer"]="0:0:755"
-  ["/usr/local/bin/catyos-welcome-autostart"]="0:0:755"
+  ["/usr/bin/catyos-installer"]="0:0:755"
+  ["/usr/lib/catyos/welcome-autostart"]="0:0:755"
   ["/etc/shadow"]="0:0:400"
   ["/root"]="0:0:750"
   ["/root/.automated_script.sh"]="0:0:755"
@@ -24,5 +24,5 @@ declare -A file_permissions=(
   ["/usr/local/bin/choose-mirror"]="0:0:755"
   ["/usr/local/bin/Installation_guide"]="0:0:755"
   ["/usr/local/bin/livecd-sound"]="0:0:755"
-  ["/usr/local/bin/catyos-default-wallpaper"]="0:0:755" \
+  ["/usr/lib/catyos/default-wallpaper"]="0:0:755" \
 )

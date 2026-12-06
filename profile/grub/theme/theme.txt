@@ -22,9 +22,9 @@ terminal-font: "Unifont Regular 16"
     selected_item_font = "Unifont Regular 16"
 
     item_color = "#FFFFFF"
-    selected_item_color = "#D0D0D0"
+    selected_item_color = "#000000"
 
-    # The center slice draws an asterisk only on the selected row.
+    # Highlight the selected boot entry with a solid white background.
     selected_item_pixmap_style = "selection/selected-*.png"
 
     icon_width = 24

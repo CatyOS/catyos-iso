@@ -5,7 +5,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ARTWORK="${CATYOS_ARTWORKS_DIR:-$ROOT/../catyos-artworks}"
 
-REVISION="62ef9ad9a5046ff9eca4c5931d2939a8f4ea5f0b"
+REVISION="49cf8e758ed8bd37f7103f693a52d0a79c76f380"
 
 SOURCE="boot/grub/themes/default"
 DEST="$ROOT/profile/grub/theme"

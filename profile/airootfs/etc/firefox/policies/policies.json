@@ -1,0 +1,9 @@
+{
+    "policies": {
+        "Homepage": {
+            "URL": "https://catyos.github.io/CatyOS-website/",
+            "Locked": false,
+            "StartPage": "homepage"
+        }
+    }
+}

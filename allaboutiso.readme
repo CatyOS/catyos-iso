@@ -3787,3 +3787,30 @@ RSA restrictions are introduced.
 Physical connectivity, suspend/resume recovery,
 hotspot functionality and negotiated cryptographic
 security require final integrated testing.
+
+## Issue 08 - First-Boot and Installed-System Experience
+
+CatyOS preserves the existing global desktop theme,
+wallpaper configuration and launcher branding.
+
+A dedicated Calamares target cleanup stage removes
+identified live-only desktop and system configuration.
+
+Live SDDM automatic login configuration is removed
+before installed-system account configuration.
+
+NetworkManager, systemd-resolved and SDDM are
+explicitly enabled for the installed system.
+
+Live ArchISO initramfs overrides are removed before
+installed-system initramfs generation.
+
+The unused sample package-management stage is removed
+to support offline-first installation.
+
+No additional packages, background services or
+standalone initialization scripts are introduced.
+
+Persistent keyring initialization, live account removal,
+root authentication and encrypted storage compatibility
+require further validation before public release.

@@ -1,0 +1,23 @@
+#!/bin/sh
+
+set -eu
+
+# Run only in the CatyOS live session.
+[ "$(id -un)" = "live" ] || exit 0
+[ -d /run/archiso/bootmnt ] || exit 0
+
+DESKTOP_DIR="$(xdg-user-dir DESKTOP 2>/dev/null || true)"
+
+if [ -z "$DESKTOP_DIR" ] || [ "$DESKTOP_DIR" = "$HOME" ]; then
+    DESKTOP_DIR="$HOME/Desktop"
+fi
+
+mkdir -p "$DESKTOP_DIR"
+
+DEST="$DESKTOP_DIR/Install CatyOS.desktop"
+
+if [ ! -e "$DEST" ]; then
+    install -m755 \
+        /usr/share/applications/catyos-installer.desktop \
+        "$DEST"
+fi

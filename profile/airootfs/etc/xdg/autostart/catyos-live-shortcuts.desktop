@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=CatyOS Live Desktop Initialization
+Exec=/bin/sh /usr/bin/catyos-live-shortcuts
+OnlyShowIn=KDE;
+Terminal=false
+NoDisplay=true

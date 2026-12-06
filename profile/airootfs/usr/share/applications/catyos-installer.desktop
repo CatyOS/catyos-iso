@@ -1,8 +1,11 @@
 [Desktop Entry]
+Version=1.0
 Type=Application
 Name=Install CatyOS
-Comment=Install CatyOS to your computer
+GenericName=System Installer
+Comment=Install CatyOS on your computer
 Exec=/usr/bin/catyos-installer
-Icon=calamares
+Icon=system-software-install
 Terminal=false
 Categories=System;
+StartupNotify=true

@@ -3814,3 +3814,49 @@ standalone initialization scripts are introduced.
 Persistent keyring initialization, live account removal,
 root authentication and encrypted storage compatibility
 require further validation before public release.
+
+## Issue 09 - Authentication and Account Security
+
+CatyOS uses native Linux PAM, SDDM, shadow,
+sudo and PolicyKit authentication infrastructure.
+
+Installed user creation requires a password
+of at least 15 characters.
+
+The live username is reserved.
+Installed root password authentication is disabled
+by the Calamares user configuration.
+
+Administrator privileges use the wheel group
+and password-authenticated sudo.
+
+Automatic login and passwordless-login group
+membership are not enabled during installation.
+
+The official CatyOS Singularity SDDM theme
+is selected as the default login interface.
+
+Upstream fingerprint enrollment support is included.
+Global PAM authentication policies remain unchanged.
+
+Custom PIN authentication and direct fingerprint
+login through SDDM are deferred.
+
+Live account removal, effective privilege policy,
+root password locking, fingerprint behaviour and
+login theme compatibility require final verification.
+
+### Mandatory Installed-System Security Verification
+
+The final Calamares security stage verifies:
+
+- Root password is locked.
+- The temporary live account is absent.
+- The temporary live shadow entry is absent.
+- Sudo configuration passes syntax validation.
+- Live SDDM autologin configuration is absent.
+
+Failed mandatory checks abort the installation.
+
+Effective administrator permissions and password
+authentication require runtime testing.

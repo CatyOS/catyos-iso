@@ -3860,3 +3860,28 @@ Failed mandatory checks abort the installation.
 
 Effective administrator permissions and password
 authentication require runtime testing.
+
+## Issue 10 - Default Applications
+
+CatyOS provides a curated selection of essential
+desktop applications.
+
+Firefox, Dolphin, Konsole and Ark are retained.
+
+Gwenview, Okular, KCalc and Haruna provide image,
+document, calculator and multimedia functionality.
+
+CatyOS Notepad is included as a native application.
+Kate remains available until Notepad passes
+file-handling and reliability validation.
+
+Flatpak support is included for optional desktop
+application distribution.
+
+No Flatpak application runtimes are preinstalled.
+Flathub configuration is optional.
+
+Native system packages remain managed by Pacman.
+
+CatRunner integration remains pending its licensing
+and package build requirements.

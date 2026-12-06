@@ -199,3 +199,11 @@ fprintd
 kwallet-pam
 
 catyos-sddm-theme
+
+# Native CatyOS applications
+catyos-notepad
+gwenview
+okular
+kcalc
+haruna
+flatpak

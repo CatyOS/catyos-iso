@@ -72,5 +72,14 @@ catyos_ensure_container_running() {
         return 1
     fi
 
+    if ! "${runtime[@]}" exec "$container" bash -ec '
+        test "$(readlink /proc/1/exe)" = /run/podman-init
+    '; then
+        echo "ERROR: Dedicated container init is missing." >&2
+        return 1
+    fi
+
+    echo "$container: Process reaper verification PASS"
+
     echo "$container: Runtime readiness PASS"
 }

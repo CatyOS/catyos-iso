@@ -125,6 +125,7 @@ if ! sudo podman container exists "$CONTAINER"; then
     echo "Creating privileged ISO builder..."
 
     BUILDER_ID="$(9>&- sudo podman run -d \
+        --init \
         --name "$CONTAINER" \
         --privileged \
         -v "$PROJECT_ROOT:/workspace" \
@@ -202,7 +203,7 @@ if [[ "$FRESH" -eq 0 ]]; then
             )" || exit 1
 
             if ! awk '
-                NR > 1 && $1 != "1" { busy = 1 }
+                NR > 1 && $1 != "1" && $1 != "2" { busy = 1 }
                 END { exit (NR < 2 || busy) }
             ' <<< "$PROCESS_LIST"
             then

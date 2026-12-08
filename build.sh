@@ -234,10 +234,16 @@ run_build() {
         trap 'rm -f -- "$ARTIFACT_LOG"' EXIT
 
         sudo podman exec \
+            --interactive \
+            --tty \
             --workdir /workspace \
             "$CONTAINER_NAME" \
             /bin/bash /workspace/scripts/build-iso.sh \
-            2>&1 | tee "$ARTIFACT_LOG"
+            2>&1 | tee "$ARTIFACT_LOG" || {
+            status=$?
+            echo "ERROR: ISO generation failed (exit $status)." >&2
+            exit "$status"
+        }
 
         ARTIFACT_NAME="$(
             python3 - "$ARTIFACT_LOG" <<'PYARTIFACT'

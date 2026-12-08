@@ -371,7 +371,7 @@ catyos_reconstruct_dependencies() (
     LC_ALL=C sort -u "$temporary/names" \
         > "$temporary/approved.sorted" || exit 1
 
-    comm -23 \
+    LC_ALL=C comm -23 \
         "$temporary/installed.sorted" \
         "$temporary/approved.sorted" \
         > "$temporary/unexpected" || exit 1

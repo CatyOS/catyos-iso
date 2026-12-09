@@ -149,6 +149,12 @@ wireplumber
 
 # Graphics and display
 mesa
+vulkan-icd-loader
+vulkan-intel
+vulkan-radeon
+vulkan-nouveau
+vulkan-tools
+mesa-utils
 xorg-xwayland
 
 # Graphical boot

@@ -1,0 +1,13 @@
+[Unit]
+Description=CatyOS Live Administrative Access
+ConditionPathIsMountPoint=/run/archiso/bootmnt
+After=local-fs.target systemd-sysusers.service systemd-tmpfiles-setup.service
+Before=display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/catyos/live-admin-setup
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

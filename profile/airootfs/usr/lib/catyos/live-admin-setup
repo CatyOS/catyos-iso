@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+# Never provision live privileges on an installed system.
+
+if ! mountpoint -q /run/archiso/bootmnt; then
+    echo "Not an ArchISO live environment. Skipping."
+    exit 0
+fi
+
+# Resolve the configured SDDM automatic-login user.
+
+LIVE_USER="$(
+    python3 - <<'PYTHON'
+import configparser
+from pathlib import Path
+
+config = configparser.ConfigParser(
+    interpolation=None,
+    strict=False
+)
+
+files = sorted(
+    Path("/usr/lib/sddm/sddm.conf.d").glob("*.conf")
+)
+
+files += sorted(
+    Path("/etc/sddm.conf.d").glob("*.conf")
+)
+
+files.append(Path("/etc/sddm.conf"))
+
+config.read([str(path) for path in files])
+
+print(config.get("Autologin", "User", fallback="").strip())
+PYTHON
+)"
+
+if [[ ! "$LIVE_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]; then
+    echo "ERROR: Invalid live username." >&2
+    exit 1
+fi
+
+ACCOUNT="$(getent passwd "$LIVE_USER")"
+
+IFS=: read -r NAME PASSWORD UID_VALUE GID_VALUE \
+    GECOS HOME_DIR LOGIN_SHELL <<< "$ACCOUNT"
+
+if [[ "$UID_VALUE" -ne 1000 ]]; then
+    echo "ERROR: Unexpected live account UID." >&2
+    exit 1
+fi
+
+getent group wheel >/dev/null
+
+# Store live administrative privileges exclusively in /run.
+
+RUNTIME_DIR="/run/catyos/sudoers.d"
+
+install -d -o root -g root -m 0755 /run/catyos
+install -d -o root -g root -m 0750 "$RUNTIME_DIR"
+
+TEMP="$(mktemp "$RUNTIME_DIR/.policy.XXXXXXXX")"
+
+trap 'rm -f -- "$TEMP"' EXIT
+
+printf '%s ALL=(ALL:ALL) NOPASSWD: ALL\n' \
+    "$LIVE_USER" > "$TEMP"
+
+chmod 0440 "$TEMP"
+chown root:root "$TEMP"
+
+visudo -cf "$TEMP"
+
+POLICY="$RUNTIME_DIR/90-live-user"
+
+if [[ -L "$POLICY" ]]; then
+    echo "ERROR: Unexpected symbolic link in runtime policy." >&2
+    exit 1
+fi
+
+mv -T "$TEMP" "$POLICY"
+
+if ! visudo -c; then
+
+    rm -f -- "$POLICY"
+
+    echo "ERROR: Combined sudoers validation failed." >&2
+    exit 1
+
+fi
+
+usermod -aG wheel "$LIVE_USER"
+
+echo "Live administrative access configured: $LIVE_USER"

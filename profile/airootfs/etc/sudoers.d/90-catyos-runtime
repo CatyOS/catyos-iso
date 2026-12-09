@@ -1,0 +1,3 @@
+# CatyOS runtime administrative policies.
+# The directory is empty on permanently installed systems.
+@includedir /run/catyos/sudoers.d

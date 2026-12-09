@@ -3,15 +3,23 @@
 set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-REPO_DIR="$PROJECT_ROOT/localrepo"
 # Support isolated ISO session configuration.
 
-BUILD_DIR="${1:-$PROJECT_ROOT/build}"
-
-if [[ $# -gt 1 ]]; then
-    echo "ERROR: Unexpected configuration arguments." >&2
+if [[ $# -ne 2 ]]; then
+    echo "ERROR: Build session and repository snapshot required." >&2
     exit 1
 fi
+
+BUILD_DIR="$1"
+REPO_DIR="$2"
+
+if [[ ! "$REPO_DIR" =~ ^/workspace/\.publish/iso-repository\.[A-Za-z0-9]+/repository$ ]]; then
+    echo "ERROR: Invalid repository snapshot path." >&2
+    exit 1
+fi
+
+test -d "$REPO_DIR"
+test ! -L "$REPO_DIR"
 
 if [[ "$BUILD_DIR" != "$PROJECT_ROOT/build" ]]; then
 

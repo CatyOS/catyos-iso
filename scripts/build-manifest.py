@@ -89,12 +89,37 @@ if not session:
 
 session_id = session.group(1)
 
-generation = (
-    workspace / ".catyos-repository/current"
-).read_text().strip()
+session_directory = (
+    iso_project / "build/sessions" / session_id
+)
+
+if not session_directory.is_dir() or session_directory.is_symlink():
+    raise SystemExit("Invalid ISO build session directory.")
+
+generation_record = session_directory / "repository-generation"
+
+if not generation_record.is_file() or generation_record.is_symlink():
+    raise SystemExit("Missing or invalid session repository generation.")
+
+generation = generation_record.read_text().strip()
 
 if not re.fullmatch(r"sha256-[a-f0-9]{64}", generation):
-    raise SystemExit("Invalid repository generation.")
+    raise SystemExit("Invalid session repository generation.")
+
+generation_directory = (
+    workspace / ".catyos-repository/generations" / generation
+)
+
+if not generation_directory.is_dir() or generation_directory.is_symlink():
+    raise SystemExit("Recorded repository generation is unavailable.")
+
+published_record = session_directory / "published-artifact"
+
+if not published_record.is_file() or published_record.is_symlink():
+    raise SystemExit("Missing session artifact publication record.")
+
+if published_record.read_text().strip() != artifact.name:
+    raise SystemExit("Session artifact identity mismatch.")
 
 checksum = digest(artifact)
 
@@ -106,7 +131,7 @@ if Path(str(artifact) + ".sha256").read_text() != expected:
     raise SystemExit("ISO checksum verification failed.")
 
 manifest = {
-    "schema_version": 1,
+    "schema_version": 2,
     "distribution": "CatyOS",
     "session": session_id,
     "recorded_at_utc": datetime.datetime.now(
@@ -135,6 +160,7 @@ manifest = {
         "packages": environment(package_project)
     },
     "repository_generation": generation,
+    "repository_provenance": "build-session repository generation",
     "provenance": "post-build workspace observation"
 }
 

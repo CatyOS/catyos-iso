@@ -24,7 +24,108 @@ source "$PROJECT_ROOT/scripts/iso-session-manager.sh"
 source "$PROJECT_ROOT/scripts/iso-artifact-manager.sh"
 source "$PROJECT_ROOT/scripts/iso-validator.sh"
 
-test -s "$PROJECT_ROOT/localrepo/catyos.db"
+if [[ $# -ne 2 ]]; then
+    echo "ERROR: Repository snapshot and generation required." >&2
+    exit 1
+fi
+
+REPO_DIR="$1"
+REPOSITORY_GENERATION="$2"
+
+if [[ ! "$REPOSITORY_GENERATION" =~ ^sha256-[a-f0-9]{64}$ ]]; then
+    echo "ERROR: Invalid repository generation identifier." >&2
+    exit 1
+fi
+
+if [[ ! "$REPO_DIR" =~ ^/workspace/\.publish/iso-repository\.[A-Za-z0-9]+/repository$ ]]; then
+    echo "ERROR: Invalid repository snapshot path." >&2
+    exit 1
+fi
+
+test -d "$REPO_DIR"
+test ! -L "$REPO_DIR"
+test -s "$REPO_DIR/catyos.db"
+
+
+# Verify the snapshot against its authoritative generation ID.
+
+verify_repository_snapshot() {
+    python3 - "$REPO_DIR" "$REPOSITORY_GENERATION" <<'PYCHECK'
+import hashlib
+import json
+import os
+import sys
+from pathlib import Path
+
+repository = Path(sys.argv[1])
+expected = sys.argv[2]
+
+inventory = {}
+
+for entry in sorted(repository.iterdir()):
+
+    if entry.is_symlink():
+
+        target = os.readlink(entry)
+
+        if (
+            entry.name not in ("catyos.db", "catyos.files")
+            or target != entry.name + ".tar.gz"
+            or not (repository / target).is_file()
+            or (repository / target).is_symlink()
+        ):
+            raise SystemExit(
+                f"ERROR: Invalid repository symbolic link: {entry.name}"
+            )
+
+        inventory[entry.name] = {
+            "type": "symlink",
+            "target": target
+        }
+
+    elif entry.is_file():
+
+        digest = hashlib.sha256()
+
+        with entry.open("rb") as stream:
+
+            for block in iter(
+                lambda: stream.read(1024 * 1024), b""
+            ):
+                digest.update(block)
+
+        inventory[entry.name] = {
+            "type": "file",
+            "size": entry.stat().st_size,
+            "sha256": digest.hexdigest()
+        }
+
+    else:
+        raise SystemExit(
+            f"ERROR: Unexpected repository entry: {entry.name}"
+        )
+
+serialized = json.dumps(
+    inventory, sort_keys=True, indent=2
+) + "\n"
+
+actual = "sha256-" + hashlib.sha256(
+    serialized.encode()
+).hexdigest()
+
+if actual != expected:
+    raise SystemExit(
+        "ERROR: Build repository snapshot integrity mismatch."
+    )
+
+print("Build repository snapshot integrity: PASS")
+PYCHECK
+}
+
+verify_repository_snapshot || exit 1
+
+echo "Repository generation: $REPOSITORY_GENERATION"
+echo "Repository snapshot: $REPO_DIR"
 
 catyos_acquire_iso_lifecycle_lock || exit 1
 
@@ -161,7 +262,11 @@ echo "[STAGE] Build profile preparation"
 catyos_transition_iso_session \
     "$PROJECT_ROOT" "$SESSION" PREPARING
 
-bash "$PROJECT_ROOT/scripts/prepare-config.sh" "$SESSION"
+printf '%s\n' "$REPOSITORY_GENERATION" \
+    > "$SESSION/repository-generation"
+
+bash "$PROJECT_ROOT/scripts/prepare-config.sh" \
+    "$SESSION" "$REPO_DIR"
 
 test -s "$SESSION/pacman.conf"
 
@@ -181,6 +286,10 @@ mkarchiso -v \
     -o "$SESSION/output" \
     "$PROJECT_ROOT/profile" \
     2>&1 | tee "$SESSION/build.log"
+
+echo "[STAGE] Final repository snapshot verification"
+
+verify_repository_snapshot || exit 1
 
 echo "[STAGE] ISO artifact validation"
 

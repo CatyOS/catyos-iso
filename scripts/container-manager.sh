@@ -58,7 +58,7 @@ catyos_ensure_container_running() {
     if [[ "$running" != "true" ]]; then
         echo "Starting container: $container"
 
-        if ! 9>&- "${runtime[@]}" start "$container" >/dev/null; then
+        if ! 9>&- 6>&- "${runtime[@]}" start "$container" >/dev/null; then
             echo "ERROR: Container startup failed." >&2
             echo "Existing container preserved." >&2
             return 1

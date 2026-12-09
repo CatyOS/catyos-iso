@@ -110,72 +110,24 @@ run_build() {
 
     echo "[STAGE] Repository lock acquisition"
 
-    SHARED_REPO="$(dirname "$PROJECT_ROOT")/localrepo"
 
-    test -d "$SHARED_REPO"
 
-    exec 9>>"$SHARED_REPO/.build.lock"
+    source "$PROJECT_ROOT/scripts/repository-lock.sh" || exit 1
+    catyos_acquire_repository_lock "$(dirname "$PROJECT_ROOT")" || exit 1
 
-    LOCK_TIMEOUT="${CATYOS_LOCK_TIMEOUT:-120}"
+    # Resolve the single authoritative repository.
 
-    if [[ ! "$LOCK_TIMEOUT" =~ ^[1-9][0-9]*$ ]]; then
-        echo "ERROR: Invalid CATYOS_LOCK_TIMEOUT." >&2
-        exit 1
-    fi
+    echo "[STAGE] Authoritative repository selection"
 
-    if ! flock -x -w "$LOCK_TIMEOUT" 9; then
-        echo "ERROR: Unable to acquire repository lock." >&2
-        echo "Another build or container may hold the lock." >&2
-        echo "Inspect active locks using lslocks." >&2
-        exit 1
-    fi
+    WORKSPACE="$(dirname "$PROJECT_ROOT")"
 
-    echo "Repository lock acquired: PASS"
+    TRANSACTION_MANAGER="$WORKSPACE/catyos-packages/scripts/repository-transaction.py"
 
-    # Verify committed repository generation.
+    REPOSITORY_GENERATION="$(
+        python3 "$TRANSACTION_MANAGER" resolve-current "$WORKSPACE"
+    )" || exit 1
 
-    echo "[STAGE] Package repository validation"
-
-    TRANSACTION_MANAGER="$(dirname "$PROJECT_ROOT")/catyos-packages/scripts/repository-transaction.py"
-
-    test -f "$TRANSACTION_MANAGER" || {
-        echo "ERROR: Repository transaction manager missing." >&2
-        exit 1
-    }
-
-    python3 "$TRANSACTION_MANAGER" verify-current \
-        "$(dirname "$PROJECT_ROOT")" || exit 1
-
-    TRANSACTION_JOURNAL="$(dirname "$PROJECT_ROOT")/.catyos-repository/transaction.json"
-
-    if [[ -e "$TRANSACTION_JOURNAL" ||
-          -L "$TRANSACTION_JOURNAL" ]]; then
-
-        echo "ERROR: Unfinished repository transaction detected." >&2
-        echo "Repository recovery is required before ISO generation." >&2
-        exit 1
-
-    fi
-
-    if [[ ! -s "$SHARED_REPO/catyos.db" ]]; then
-        echo "ERROR: Shared repository is not published." >&2
-        echo "Run ../catyos-packages/publish.sh first." >&2
-        exit 1
-    fi
-
-    if [[ ! -s "$PROJECT_ROOT/localrepo/catyos.db" ]]; then
-        echo "ERROR: ISO repository is not synchronized." >&2
-        exit 1
-    fi
-
-    if ! diff -qr --exclude=.build.lock \
-        "$SHARED_REPO" "$PROJECT_ROOT/localrepo"; then
-
-        echo "ERROR: Package repositories differ." >&2
-        echo "Run ../catyos-packages/publish.sh first." >&2
-        exit 1
-
-    fi
+    echo "Selected repository generation: $REPOSITORY_GENERATION"
 
     # Standardized container lifecycle.
 
@@ -231,7 +183,54 @@ run_build() {
 
         ARTIFACT_LOG="$(mktemp)"
 
-        trap 'rm -f -- "$ARTIFACT_LOG"' EXIT
+        SNAPSHOT_ROOT=""
+
+        cleanup_build_inputs() {
+            local status=$?
+
+            rm -f -- "$ARTIFACT_LOG"
+
+            if [[ -n "$SNAPSHOT_ROOT" ]]; then
+                rm -rf -- "$SNAPSHOT_ROOT"
+            fi
+
+            return "$status"
+        }
+
+        trap cleanup_build_inputs EXIT
+
+        echo "[STAGE] Build repository snapshot preparation"
+
+        mkdir -p "$PROJECT_ROOT/.publish"
+
+        SNAPSHOT_ROOT="$(
+            mktemp -d "$PROJECT_ROOT/.publish/iso-repository.XXXXXXXX"
+        )"
+
+        chmod 755 "$SNAPSHOT_ROOT"
+
+        source "$PROJECT_ROOT/scripts/repository-snapshot.sh"
+
+        SNAPSHOT_GENERATION="$(
+            catyos_create_repository_snapshot \
+                "$WORKSPACE" "$SNAPSHOT_ROOT/repository"
+        )" || exit 1
+
+        test "$SNAPSHOT_GENERATION" = "$REPOSITORY_GENERATION"
+
+        chmod 755 "$SNAPSHOT_ROOT/repository"
+
+        # Prevent accidental writes to repository package files.
+        # Directory ownership remains available for cleanup.
+        find "$SNAPSHOT_ROOT/repository" \
+            -maxdepth 1 -type f \
+            -exec chmod a-w {} +
+
+        echo "Repository snapshot file protection: PASS"
+
+        CONTAINER_REPOSITORY="/workspace/.publish/${SNAPSHOT_ROOT##*/}/repository"
+
+        echo "Repository snapshot preparation: PASS"
 
         sudo podman exec \
             --interactive \
@@ -239,6 +238,7 @@ run_build() {
             --workdir /workspace \
             "$CONTAINER_NAME" \
             /bin/bash /workspace/scripts/build-iso.sh \
+            "$CONTAINER_REPOSITORY" "$SNAPSHOT_GENERATION" \
             2>&1 | tee "$ARTIFACT_LOG" || {
             status=$?
             echo "ERROR: ISO generation failed (exit $status)." >&2

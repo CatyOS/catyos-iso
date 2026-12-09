@@ -76,29 +76,10 @@ echo "[STAGE] Initialization lifecycle preparation"
 source "$PROJECT_ROOT/scripts/initialization-manager.sh"
 source "$PROJECT_ROOT/scripts/reconstruction-manager.sh"
 
-SHARED_REPO="$(dirname "$PROJECT_ROOT")/localrepo"
 
-mkdir -p "$SHARED_REPO"
 
-exec 9>"$SHARED_REPO/.build.lock"
-# Bounded repository lock acquisition.
-LOCK_TIMEOUT="${CATYOS_LOCK_TIMEOUT:-120}"
-
-if [[ ! "$LOCK_TIMEOUT" =~ ^[1-9][0-9]*$ ]]; then
-    echo "ERROR: Invalid CATYOS_LOCK_TIMEOUT." >&2
-    exit 1
-fi
-
-echo "Acquiring shared CatyOS repository lock..."
-
-if ! flock -x -w "$LOCK_TIMEOUT" 9; then
-    echo "ERROR: Unable to acquire repository lock." >&2
-    echo "Another build or container may hold the lock." >&2
-    echo "Inspect active locks using lslocks." >&2
-    exit 1
-fi
-
-echo "Repository lock acquired: PASS"
+source "$PROJECT_ROOT/scripts/repository-lock.sh" || exit 1
+catyos_acquire_repository_lock "$(dirname "$PROJECT_ROOT")" || exit 1
 
 echo "[STAGE] Persistent cache initialization"
 # Initialize standardized cache workspace.
@@ -124,7 +105,7 @@ if ! sudo podman container exists "$CONTAINER"; then
 
     echo "Creating privileged ISO builder..."
 
-    BUILDER_ID="$(9>&- sudo podman run -d \
+    BUILDER_ID="$(9>&- 6>&- sudo podman run -d \
         --init \
         --name "$CONTAINER" \
         --privileged \
@@ -303,12 +284,12 @@ fi
 sudo podman exec "$BUILDER_ID" \
     git config --global --add safe.directory /workspace
 
-mkdir -p \
-    "$PROJECT_ROOT/localrepo" \
-    "$PROJECT_ROOT/.publish" \
-    "$(dirname "$PROJECT_ROOT")/localrepo"
+# Build-specific repository staging.
+# Published packages remain in the authoritative workspace.
 
-test -w "$PROJECT_ROOT/localrepo"
+mkdir -p "$PROJECT_ROOT/.publish"
+
+test ! -L "$PROJECT_ROOT/.publish"
 test -w "$PROJECT_ROOT/.publish"
 
 sudo podman exec "$BUILDER_ID" \

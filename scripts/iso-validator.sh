@@ -118,6 +118,162 @@ PYTHON
 
     done
 
+
+    echo "===== VALIDATING ROOT FILESYSTEM PERMISSIONS ====="
+
+    command -v unsquashfs >/dev/null || {
+        echo "ERROR: unsquashfs is required." >&2
+        exit 1
+    }
+
+    local project_root profile_path
+
+    project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+    profile_path="$project_root/profile/profiledef.sh"
+
+    test -f "$profile_path" || exit 1
+
+    (
+        declare -A file_permissions=()
+        source "$profile_path"
+
+        for required in "${!file_permissions[@]}"; do
+            printf '%s\t%s\n' \
+                "$required" "${file_permissions[$required]}"
+        done
+    ) > "$temporary/permissions.tsv"
+
+    test -s "$temporary/permissions.tsv" || exit 1
+
+    xorriso \
+        -abort_on FAILURE \
+        -osirrox on \
+        -indev "$artifact" \
+        -extract /arch/x86_64/airootfs.sfs \
+        "$temporary/airootfs.sfs" \
+        > "$temporary/extraction.log" 2>&1 || {
+        cat "$temporary/extraction.log" >&2
+        exit 1
+    }
+
+    test -s "$temporary/airootfs.sfs" || exit 1
+
+    unsquashfs -lln "$temporary/airootfs.sfs" \
+        > "$temporary/filesystem.txt" || exit 1
+
+    python3 - \
+        "$temporary/permissions.tsv" \
+        "$temporary/filesystem.txt" <<'PYPERMISSIONS' || exit 1
+from pathlib import Path
+import stat
+import sys
+
+requirements = {}
+
+for line in Path(sys.argv[1]).read_text().splitlines():
+    path, permissions = line.split("\t", 1)
+    uid, gid, mode = permissions.split(":")
+
+    requirements[path] = (
+        int(uid),
+        int(gid),
+        int(mode, 8)
+    )
+
+actual = {}
+
+
+def parse_mode(value):
+
+    mode = 0
+
+    for offset, bit in enumerate(
+        (0o400, 0o200, 0o100,
+         0o040, 0o020, 0o010,
+         0o004, 0o002, 0o001)
+    ):
+        if value[offset + 1] in "rwxst":
+            mode |= bit
+
+    if value[3] in "sS":
+        mode |= stat.S_ISUID
+
+    if value[6] in "sS":
+        mode |= stat.S_ISGID
+
+    if value[9] in "tT":
+        mode |= stat.S_ISVTX
+
+    return mode
+
+
+for line in Path(sys.argv[2]).read_text().splitlines():
+
+    fields = line.split(maxsplit=5)
+
+    if len(fields) != 6:
+        continue
+
+    mode, owner, size, date, time, path = fields
+
+    if len(mode) != 10 or "/" not in owner:
+        continue
+
+    if not path.startswith("squashfs-root/"):
+        continue
+
+    path = "/" + path.removeprefix("squashfs-root/")
+
+    if mode.startswith("l"):
+        path = path.split(" -> ", 1)[0]
+
+    uid, gid = owner.split("/", 1)
+
+    actual[path] = (
+        int(uid),
+        int(gid),
+        parse_mode(mode)
+    )
+
+
+failures = []
+
+for path, expected in sorted(requirements.items()):
+
+    if path not in actual:
+        failures.append(f"{path}: missing from filesystem")
+        continue
+
+    observed = actual[path]
+
+    if observed != expected:
+        failures.append(
+            f"{path}: expected "
+            f"{expected[0]}:{expected[1]}:{expected[2]:04o}, "
+            f"found "
+            f"{observed[0]}:{observed[1]}:{observed[2]:04o}"
+        )
+    else:
+        print(
+            f"[PASS] {path} "
+            f"({observed[0]}:{observed[1]}:{observed[2]:04o})"
+        )
+
+if failures:
+
+    for failure in failures:
+        print(f"[FAIL] {failure}", file=sys.stderr)
+
+    raise SystemExit(
+        "ERROR: ISO filesystem permission validation failed."
+    )
+
+print("Root filesystem permission validation: PASS")
+
+PYPERMISSIONS
+
+    rm -f -- "$temporary/airootfs.sfs"
+
     echo "===== ISO STRUCTURAL VALIDATION PASSED ====="
 
 )

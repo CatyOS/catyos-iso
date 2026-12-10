@@ -20,6 +20,7 @@ declare -A file_permissions=(
   ["/usr/lib/catyos/live-admin-setup"]="0:0:755"
   ["/etc/systemd/system/catyos-live-admin.service"]="0:0:644"
   ["/usr/bin/catyos-installer"]="0:0:755"
+  ["/usr/bin/catyos-live-shortcuts"]="0:0:755"
   ["/usr/lib/catyos/welcome-autostart"]="0:0:755"
   ["/etc/shadow"]="0:0:400"
   ["/root"]="0:0:750"

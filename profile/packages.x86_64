@@ -172,6 +172,7 @@ xdg-user-dirs
 
 # Fonts
 ttf-roboto
+ttf-jetbrains-mono-nerd
 
 # KDE system tray applets
 plasma-nm

@@ -12,7 +12,7 @@ DialogVerticalAlignment=.382
 TitleHorizontalAlignment=.5
 TitleVerticalAlignment=.382
 HorizontalAlignment=.5
-VerticalAlignment=.7
+VerticalAlignment=.575
 WatermarkHorizontalAlignment=.5
 WatermarkVerticalAlignment=.45
 Transition=none
@@ -25,9 +25,15 @@ MessageBelowAnimation=true
 
 [boot-up]
 UseEndAnimation=false
+UseProgressBar=false
+UseAnimation=true
 
 [shutdown]
 UseEndAnimation=false
+UseProgressBar=false
+UseAnimation=true
 
 [reboot]
 UseEndAnimation=false
+UseProgressBar=false
+UseAnimation=true

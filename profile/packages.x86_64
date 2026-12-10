@@ -217,3 +217,16 @@ flatpak
 catyos-help-center
 
 catyos-catrunner
+
+# CatyOS workstation applications
+code
+obs-studio
+github-cli
+libreoffice-still
+vlc
+vlc-plugins-base
+vlc-plugins-video-output
+vlc-plugin-ffmpeg
+vlc-plugin-pulse
+kwallet
+github-desktop-bin

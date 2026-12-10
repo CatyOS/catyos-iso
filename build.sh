@@ -232,6 +232,21 @@ run_build() {
 
         echo "Repository snapshot preparation: PASS"
 
+        # Invalidate stale custom packages in the persistent host cache.
+
+        echo "[STAGE] Host custom package cache validation"
+
+        source "$PROJECT_ROOT/scripts/cache-manager.sh" || exit 1
+
+        HOST_PACKAGE_CACHE="$(
+            catyos_get_cache_directory "$WORKSPACE" iso-builder
+        )" || exit 1
+
+        python3 "$PROJECT_ROOT/scripts/custom-cache-validator.py" \
+            "$SNAPSHOT_ROOT/repository" \
+            "$HOST_PACKAGE_CACHE" || exit 1
+
+
         sudo podman exec \
             --interactive \
             --tty \

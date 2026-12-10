@@ -276,6 +276,15 @@ test ! -L "$SESSION/work"
 catyos_transition_iso_session \
     "$PROJECT_ROOT" "$SESSION" BUILDING
 
+# Prevent stale custom packages from reaching Pacman.
+
+echo "[STAGE] Container custom package cache validation"
+
+test ! -e /var/lib/pacman/db.lck
+
+python3 "$PROJECT_ROOT/scripts/custom-cache-validator.py" \
+    "$REPO_DIR" /var/cache/pacman/pkg || exit 1
+
 echo "[STAGE] ArchISO image generation"
 
 # Preserve complete native ArchISO output.

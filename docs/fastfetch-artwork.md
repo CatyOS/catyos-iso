@@ -19,7 +19,7 @@ Assets are vendored for reproducible offline builds.
 
 - JetBrains Mono Nerd Font.
 - Dedicated CatyOS Konsole profile.
-- Automatic Fastfetch startup in interactive Bash and Zsh.
+- Automatic Fastfetch startup in interactive Bash.
 - Dynamic OS identification using CatyOS branding metadata.
 
 ## Completed isolated testing
@@ -42,3 +42,11 @@ Assets are vendored for reproducible offline builds.
 - Verify non-interactive shells remain unaffected.
 
 Container validation does not constitute live ISO acceptance.
+
+## Zsh compatibility
+
+The official grml-zsh-config package owns /etc/skel/.zshrc.
+CatyOS preserves that file to prevent Pacman file conflicts.
+
+Manual Fastfetch execution remains supported in Zsh.
+Automatic Zsh startup integration is deferred.

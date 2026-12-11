@@ -134,7 +134,7 @@ PYTHON
     test -f "$profile_path" || exit 1
 
     (
-        declare -A file_permissions=()
+        declare -gA file_permissions=()
         source "$profile_path"
 
         for required in "${!file_permissions[@]}"; do
@@ -143,7 +143,10 @@ PYTHON
         done
     ) > "$temporary/permissions.tsv"
 
-    test -s "$temporary/permissions.tsv" || exit 1
+    test -s "$temporary/permissions.tsv" || {
+        echo "ERROR: No filesystem permission declarations loaded." >&2
+        exit 1
+    }
 
     xorriso \
         -abort_on FAILURE \

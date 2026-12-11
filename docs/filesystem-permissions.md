@@ -61,3 +61,24 @@ before publication.
 Live desktop installer execution, administrative access
 and permanent installation remain subject to runtime
 acceptance testing.
+
+## Root cause and permanent correction
+
+ArchISO 92-1 sources profiledef.sh inside its _read_profile()
+function.
+
+Using declare -A file_permissions creates a function-local
+associative array, which disappears when the function returns.
+
+CatyOS now uses declare -gA file_permissions to retain the
+permission declarations in the global scope.
+
+Regression testing confirmed:
+
+- Original declaration: 15 entries inside, 0 outside.
+- Corrected declaration: 15 entries inside and outside.
+- Native ArchISO filesystem preparation: 15/15 checks passed.
+
+No upstream ArchISO modifications are required.
+
+Final ISO filesystem validation remains mandatory.

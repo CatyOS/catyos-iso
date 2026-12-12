@@ -265,6 +265,10 @@ catyos_transition_iso_session \
 printf '%s\n' "$REPOSITORY_GENERATION" \
     > "$SESSION/repository-generation"
 
+echo "[STAGE] Production signing trust initialization"
+
+bash "$PROJECT_ROOT/scripts/initialize-production-trust.sh"
+
 bash "$PROJECT_ROOT/scripts/prepare-config.sh" \
     "$SESSION" "$REPO_DIR"
 

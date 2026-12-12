@@ -15,6 +15,7 @@ airootfs_image_tool_options=('-comp' 'xz' '-Xbcj' 'x86,arm64' '-b' '1M' '-Xdict-
 bootstrap_tarball_compression=('zstd' '-c' '-T0' '--auto-threads=logical' '--long' '-19')
 kernel_params_aarch64="clk_ignore_unused pd_ignore_unused arm64.nopauth"
 declare -gA file_permissions=(
+  ["/etc/polkit-1/rules.d/49-catyos-live-installer.rules"]="0:0:644"
   ["/usr/lib/tmpfiles.d/catyos-runtime.conf"]="0:0:644"
   ["/etc/sudoers.d/90-catyos-runtime"]="0:0:440"
   ["/usr/lib/catyos/live-admin-setup"]="0:0:755"

@@ -1,0 +1,28 @@
+// CatyOS live-only installer authorization.
+
+polkit.addRule(function(action, subject) {
+    if (action.id !== "io.calamares.calamares.pkexec.run" ||
+        action.lookup("program") !== "/usr/bin/calamares" ||
+        action.lookup("user") !== "root") {
+        return polkit.Result.NOT_HANDLED;
+    }
+
+    if (subject.user !== "live" ||
+        !subject.local ||
+        !subject.active ||
+        !subject.isInGroup("wheel")) {
+        return polkit.Result.NOT_HANDLED;
+    }
+
+    try {
+        polkit.spawn([
+            "/usr/bin/mountpoint",
+            "-q",
+            "/run/archiso/bootmnt"
+        ]);
+    } catch (error) {
+        return polkit.Result.NOT_HANDLED;
+    }
+
+    return polkit.Result.YES;
+});

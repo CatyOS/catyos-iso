@@ -185,6 +185,7 @@ calamares
 # CatyOS system branding
 catyos-keyring
 catyos-system-config
+catyos-plymouth
 catyos-branding
 catyos-desktop-defaults
 

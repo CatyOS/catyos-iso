@@ -111,7 +111,7 @@ cat >> "$BUILD_DIR/pacman.conf" <<CONFIG
 
 # CatyOS custom packages
 [catyos]
-SigLevel = Required DatabaseOptional
+SigLevel = Required TrustedOnly
 Server = file://$REPO_DIR
 CONFIG
 

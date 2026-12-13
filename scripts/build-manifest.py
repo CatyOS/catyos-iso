@@ -89,19 +89,55 @@ if not session:
 
 session_id = session.group(1)
 
-session_directory = (
-    iso_project / "build/sessions" / session_id
-)
+# Read protected session metadata inside the rootful ISO builder.
+session_reader = r"""
+import json
+import re
+import sys
+from pathlib import Path
 
-if not session_directory.is_dir() or session_directory.is_symlink():
-    raise SystemExit("Invalid ISO build session directory.")
+session_id = sys.argv[1]
 
-generation_record = session_directory / "repository-generation"
+if not re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[A-Za-z0-9]{8}", session_id):
+    raise SystemExit("Invalid session identifier.")
 
-if not generation_record.is_file() or generation_record.is_symlink():
-    raise SystemExit("Missing or invalid session repository generation.")
+directory = Path("/workspace/build/sessions") / session_id
 
-generation = generation_record.read_text().strip()
+for parent in (
+    Path("/workspace/build"),
+    Path("/workspace/build/sessions"),
+    directory,
+):
+    if not parent.is_dir() or parent.is_symlink():
+        raise SystemExit("Invalid ISO build session directory.")
+
+records = {}
+
+for name in (
+    "session.state",
+    "repository-generation",
+    "published-artifact",
+):
+    record = directory / name
+
+    if not record.is_file() or record.is_symlink():
+        raise SystemExit(f"Missing or invalid session record: {name}")
+
+    records[name] = record.read_text().strip()
+
+print(json.dumps(records))
+"""
+
+records = json.loads(command(
+    "sudo", "podman", "exec",
+    "catyos-builder", "python3", "-c",
+    session_reader, session_id
+))
+
+if records["session.state"] != "COMPLETED":
+    raise SystemExit("ISO session is not completed.")
+
+generation = records["repository-generation"]
 
 if not re.fullmatch(r"sha256-[a-f0-9]{64}", generation):
     raise SystemExit("Invalid session repository generation.")
@@ -113,12 +149,7 @@ generation_directory = (
 if not generation_directory.is_dir() or generation_directory.is_symlink():
     raise SystemExit("Recorded repository generation is unavailable.")
 
-published_record = session_directory / "published-artifact"
-
-if not published_record.is_file() or published_record.is_symlink():
-    raise SystemExit("Missing session artifact publication record.")
-
-if published_record.read_text().strip() != artifact.name:
+if records["published-artifact"] != artifact.name:
     raise SystemExit("Session artifact identity mismatch.")
 
 checksum = digest(artifact)

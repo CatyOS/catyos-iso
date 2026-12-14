@@ -24,3 +24,6 @@ fi
 
 # Ensure KDE can execute the trusted installer shortcut.
 chmod 755 "$DEST"
+
+# Ensure KDE can execute the trusted installer shortcut.
+chmod 755 "$DEST"

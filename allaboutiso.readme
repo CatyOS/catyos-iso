@@ -34,7 +34,7 @@ Calamares                      Graphical operating system installation
 GRUB / Syslinux                UEFI and legacy BIOS boot paths
 Podman                         Isolated development and build environments
 GnuPG                          Package and repository signature infrastructure
-Flatpak / KDE Discover         Optional graphical application distribution
+Flatpak                        Additional application distribution
 
 2. SOURCE REPOSITORIES
 ======================
@@ -84,7 +84,10 @@ The root filesystem overlay integrates configuration, system services,
 installer settings and default user files. ArchISO assembles these inputs
 with packages into a bootable image using mkarchiso.
 
-The compressed live root filesystem uses SquashFS with XZ compression.
+The compressed live root filesystem uses SquashFS with XZ compression,
+1 MiB blocks and dictionary, and x86/arm64 BCJ filters. Bootstrap tarballs
+use Zstandard compression at level 19. The current package target is x86_64;
+compression filters and inherited ARM parameters do not establish ARM support.
 The running live environment is distinct from the installed system: temporary
 live-session configuration must not become permanent installation policy.
 
@@ -143,7 +146,7 @@ catyos-updater
     sessions, where a complete upgrade would be inappropriate.
 
 catyos-catrunner
-    Provides the distribution's custom CatRunner desktop application.
+    Provides the official CatyOS endless runner game.
     Its source and packaging are maintained separately from the ISO so that
     application changes can be developed and shipped independently.
     Consult the application repository for its detailed feature set.
@@ -172,6 +175,14 @@ github-desktop-bin
 
 Exact dependencies, package versions, licenses and installed file ownership
 are defined by the corresponding PKGBUILD, .SRCINFO and source files.
+The registered package inventory contains 13 entries, 12 of which are
+explicitly selected in the current ISO profile (Welcome is excluded).
+Calamares and GitHub Desktop are third-party integrations. The inspection
+reported GPL-3.0-or-later for Calamares, MIT for most CatyOS packages and
+GitHub Desktop, MIT and CC-BY-SA-4.0 for desktop defaults, and a custom
+license declaration for the keyring. No repository-level LICENSE file was
+identified in the supplied ISO repository inspection; these component
+licenses do not establish a repository-wide license.
 
 5. BUILD SYSTEM ARCHITECTURE
 ============================
@@ -379,16 +390,18 @@ Live-session upgrade protection applies to the updater interface; it is not
 intended as a system-wide prohibition on all privileged Pacman commands.
 Installed-system upgrades use the standard full upgrade model of Arch Linux.
 
-KDE Discover is intended for graphical Flatpak application management.
-Native Pacman integration into Discover is not part of the current design.
-Flatpak offers an additional application ecosystem without replacing Pacman
-as the distribution's native package manager. No Flatpak runtimes are bundled
-by default according to the documented package selection policy.
+Flatpak is explicitly selected in the ISO profile and offers an additional
+application ecosystem without replacing Pacman. KDE Discover is intended for
+graphical Flatpak management, not native Pacman upgrades. Discover itself is
+not explicitly listed in the profile; its presence and backend availability
+require dependency or runtime verification.
 
 11. BOOT AND HARDWARE ARCHITECTURE
 ==================================
 
-GRUB provides the UEFI boot path and Syslinux supports legacy BIOS systems.
+The active profiledef.sh selects bios.syslinux and uefi.grub. GRUB provides
+the UEFI live boot path and Syslinux supports legacy BIOS systems. Retained
+systemd-boot configuration files are not evidence of an active boot mode.
 Normal graphical boot uses Plymouth and early kernel mode setting. Safe
 Graphics and non-graphical troubleshooting paths provide alternatives when
 normal graphical initialization is unsuitable.
@@ -418,8 +431,9 @@ KDE networking integration, Bluetooth, modem support, time synchronization
 and relevant virtualization services are retained. Nftables and PolicyKit
 support native connection sharing and authorized desktop network operations.
 
-Cloud-init is disabled for ordinary desktop live sessions. OpenSSH remains
-available but the SSH server is not automatically enabled. Upstream
+The current live overlay contains cloud-init target links. Their runtime
+activation and installed-system cleanup must be checked separately. OpenSSH
+is selected; its presence does not by itself enable the SSH server. Upstream
 cryptographic policies are retained rather than introducing a custom
 cryptographic implementation.
 
@@ -443,9 +457,31 @@ directory in green while preserving normal command and output colors.
 Fastfetch integrates CatyOS identity and paw artwork. Rendering is intended
 for the actual desktop terminal and must be evaluated with the selected fonts.
 
-The curated application set includes established KDE utilities, Firefox and
-CatyOS-specific desktop applications. The ISO package list is the definitive
-reference for what is explicitly selected.
+The explicit application selection includes:
+
+    Desktop and files: Dolphin, Konsole, Kate, Ark, KDE Connect
+    Web: Firefox
+    Documents: LibreOffice Still, Okular
+    Images and calculation: Gwenview, KCalc
+    Multimedia: Haruna, VLC and selected VLC plugins, OBS Studio
+    Development: Git, GitHub CLI, GitHub Desktop for Linux
+    System utilities: htop, Fastfetch, curl, wget, zip, unzip
+    Native applications: CatyOS Notepad, Help Center, CatRunner, Updater
+    Fonts: Roboto and JetBrains Mono Nerd Font
+
+Flatpak is selected as an additional application platform. Spotify and the
+custom Welcome application are not explicitly selected. A package recipe's
+existence does not establish its presence in the built ISO.
+
+The profile also retains rescue, filesystem and hardware diagnostic tools,
+including Clonezilla, ddrescue, TestDisk, Memtest86+, smartmontools, nvme-cli,
+Btrfs, ext, XFS, F2FS, exFAT, LVM and encryption utilities. Virtualization
+support packages cover Hyper-V, VMware, VirtualBox and QEMU guests. Graphics
+selection includes Mesa, Vulkan loaders and Intel, Radeon and Nouveau Vulkan
+implementations; these do not certify all hardware or GPU combinations.
+
+The exact explicit inventory is maintained in profile/packages.x86_64.
+Transitive dependencies and runtime availability require artifact inspection.
 
 14. INSTALLER AND INSTALLED-SYSTEM POLICY
 =========================================
@@ -542,3 +578,42 @@ repository-specific setup and contribution requirements for local testing.
 This handbook describes architecture and intended behavior, not a certification
 of release readiness. Consult the source code, release documentation and
 current validation results for the status of a particular CatyOS build.
+
+18. BUILD TROUBLESHOOTING
+==========================
+
+For interrupted initialization, retry the appropriate repository's setup:
+
+    ./setup.sh --verbose
+
+An initialization record mismatch means setup has not satisfied required
+checks. Do not manually edit the record. Version inventory verification
+is distinct from successful package download and installation.
+
+Inspect the package builder's approved configuration and cached downloads:
+
+    podman exec --user root catyos-pkg-builder cat /etc/catyos-pacman.conf
+    podman exec --user root catyos-pkg-builder du -sh /var/cache/pacman/pkg
+    podman exec --user root catyos-pkg-builder find /var/cache/pacman/pkg -name '*.part'
+
+If a specific package download repeatedly times out, fetch it into the
+existing cache using the approved configuration, then rerun setup:
+
+    podman exec -it --user root catyos-pkg-builder pacman \
+        --config /etc/catyos-pacman.conf --disable-download-timeout -Sw PACKAGE_NAME
+
+For the privileged ISO builder, the corresponding inspection uses:
+
+    sudo podman exec --user root catyos-builder cat /etc/catyos-pacman.conf
+    sudo podman exec --user root catyos-builder du -sh /var/cache/pacman/pkg
+
+The analogous download recovery in the ISO builder is a troubleshooting
+option pending full validation. Disabling download timeouts can leave a
+stalled connection active; monitor the operation. Avoid clearing caches,
+changing approved snapshots, bypassing signature checks or deleting
+compatible builders to resolve transient network errors.
+
+Use ./build.sh --verbose for build diagnostics. Shared logs are stored in
+.catyos-logs/ relative to the workspace. Report the host OS, Podman version,
+architecture, failing stage and sanitized diagnostic output. Review logs for
+credentials, tokens, private keys and personal information before sharing.

@@ -1,3887 +1,544 @@
 CATYOS ARCHITECTURE AND DEVELOPER HANDBOOK
 =========================================
 
-Last updated: 28 November 2026
-Project: CatyOS
-Base distribution: Arch Linux
-Architecture: x86_64
-Desktop environment: KDE Plasma
-Display protocol: Wayland
-Development status: Active development
-Next ISO build: Deferred until further integration
-
+This handbook explains how CatyOS is designed, built and maintained.
+It is intended for users, contributors and developers exploring the project.
+The source repositories and committed configuration are the authoritative
+reference for implementation details and package versions.
 
 1. PROJECT OVERVIEW
 ===================
 
-CatyOS is an Arch Linux based operating system developed
-with an emphasis on simplicity, usability, security and
-an independently designed user experience.
+CatyOS is a rolling-release, x86_64 Linux distribution based on Arch Linux.
+Its goal is to combine the flexibility of Arch with an integrated KDE Plasma
+desktop, a graphical installer, curated applications and original branding.
 
-The project uses established Linux infrastructure for
-security-critical functionality while developing original
-CatyOS applications, branding and graphical interfaces.
+Rather than replacing established Linux components, CatyOS integrates them
+and develops distribution-specific packages where they provide useful value.
 
-Core technologies:
+Technology                     Responsibility
+------------------------------ -----------------------------------------------
+Linux kernel                   Hardware access and operating system foundation
+Arch Linux                     Base userspace and upstream package ecosystem
+ArchISO                        Bootable live ISO generation
+Pacman / makepkg / repo-add    Package management, builds and repository metadata
+KDE Plasma                     Desktop environment
+Wayland / XWayland             Display protocol and X11 application compatibility
+Qt 6 / QML / C++               Native graphical application development
+SDDM                           Graphical login and session management
+Plymouth                       Graphical boot experience
+PipeWire                       Multimedia and audio infrastructure
+NetworkManager                 Network connection management
+systemd / systemd-resolved     Services, timers and DNS resolution
+Calamares                      Graphical operating system installation
+GRUB / Syslinux                UEFI and legacy BIOS boot paths
+Podman                         Isolated development and build environments
+GnuPG                          Package and repository signature infrastructure
+Flatpak / KDE Discover         Optional graphical application distribution
 
-    Linux kernel
-    Arch Linux
-    ArchISO
-    Pacman
-    KDE Plasma
-    Wayland
-    SDDM
-    PipeWire
-    NetworkManager
-    Calamares
-    GRUB
-    Syslinux
-    C++
-    Qt 6
-    QML
-    Podman
+2. SOURCE REPOSITORIES
+======================
 
-CatyOS is currently a rolling-release distribution.
+Official organization: https://github.com/CatyOS
 
-The current development priority is completing individual
-operating system components before generating another ISO.
+catyos-iso
+    Owns operating system integration: ArchISO profile, package selection,
+    bootloader configuration, live filesystem, installer configuration,
+    builder setup and ISO generation.
 
+catyos-packages
+    Owns custom package recipes, sources, metadata, build policy, compilation,
+    signing and repository publication infrastructure.
 
-2. SOURCE CODE ARCHITECTURE
-===========================
+catyos-mirrorlist
+    Maintains repository channel templates and the default CatyOS mirrorlist.
 
-Official repositories:
+catyos-artworks
+    Canonical source of distribution artwork, logos, wallpaper and boot assets.
 
-    https://github.com/CatyOS/catyos-iso
-    https://github.com/CatyOS/catyos-packages
+catyos-catRunner, catyos-help-center, catyos-notepad
+    Source repositories for distribution-specific desktop applications.
 
-Both repositories must reside in the same parent directory.
+CatyOS-website
+    Public project information, documentation and download information.
 
-Recommended local structure:
+Separating these responsibilities allows applications and artwork to evolve
+without requiring changes to the entire operating system or a new ISO for
+every package modification.
 
-    OS build/
-    |
-    |-- catyos-packages/
-    |   |-- packages/
-    |   |   |-- registry.conf
-    |   |   |-- calamares/
-    |   |   |-- catyos-branding/
-    |   |   |-- catyos-welcome/
-    |   |   |-- catyos-sddm-theme/
-    |   |
-    |   |-- scripts/
-    |   |-- setup.sh
-    |   |-- build.sh
-    |   |-- publish.sh
-    |   |-- README.md
-    |   `-- CONTRIBUTING.md
-    |
-    |-- catyos-iso/
-    |   |-- profile/
-    |   |   |-- airootfs/
-    |   |   |-- grub/
-    |   |   |-- syslinux/
-    |   |   |-- packages.x86_64
-    |   |   |-- pacman.conf
-    |   |   `-- profiledef.sh
-    |   |
-    |   |-- scripts/
-    |   |-- localrepo/
-    |   |-- work/
-    |   |-- out/
-    |   |-- setup.sh
-    |   |-- build.sh
-    |   `-- allaboutiso.readme
-    |
-    `-- localrepo/
+3. ARCHISO PROFILE
+==================
 
-catyos-packages:
+The ISO repository uses a conventional ArchISO profile:
 
-    Source of truth for custom CatyOS packages.
-    Owns application source code, PKGBUILD files,
-    package metadata and compilation infrastructure.
+    profile/
+    |-- airootfs/          Files overlaid onto the live root filesystem
+    |-- grub/             UEFI boot configuration and artwork
+    |-- syslinux/         Legacy BIOS boot configuration
+    |-- packages.x86_64   Selected packages for the ISO
+    |-- pacman.conf       Package repository configuration for image creation
+    `-- profiledef.sh     ISO identity, boot modes and image build properties
 
-catyos-iso:
+The package list defines which applications and system components are included.
+The root filesystem overlay integrates configuration, system services,
+installer settings and default user files. ArchISO assembles these inputs
+with packages into a bootable image using mkarchiso.
 
-    Source of truth for operating system integration.
-    Owns the ArchISO profile, boot configuration,
-    live environment, system configuration and
-    ISO generation infrastructure.
+The compressed live root filesystem uses SquashFS with XZ compression.
+The running live environment is distinct from the installed system: temporary
+live-session configuration must not become permanent installation policy.
 
-Shared localrepo:
+4. CUSTOM PACKAGE DESIGN
+========================
 
-    Contains generated package artifacts and signed
-    repository databases.
+Custom packages are registered in packages/registry.conf in catyos-packages.
+Registration means a package participates in the custom package ecosystem;
+it does not mean every registered package is included in the ISO.
 
-catyos-iso/localrepo:
+calamares
+    Integrates the established graphical installer rather than implementing
+    a new partitioning, account-management or bootloader installation engine.
+    CatyOS-specific installer behavior is configured in the ISO profile.
 
-    Synchronized repository accessible from inside
-    the privileged ISO builder.
+catyos-branding
+    Maintains operating system identity and os-release metadata independently
+    of desktop appearance. A Pacman hook restores CatyOS identity following
+    relevant filesystem package updates. The package lifecycle is designed
+    to avoid unnecessary modification of unrelated package-owned files.
 
-Generated binaries are not the source of truth.
-All permanent development changes belong in Git.
+catyos-desktop-defaults
+    Provides KDE look-and-feel configuration, wallpaper, launcher branding
+    and curated desktop shortcuts. Packaging these assets independently
+    allows appearance changes to be distributed as ordinary package updates.
+    The native KDE theme uses org.catyos.desktop and Breeze-based defaults.
+    Package creation must not modify the developer's running desktop session.
 
+catyos-sddm-theme
+    Provides Singularity, a QML-based CatyOS login theme with original
+    artwork, login controls, clock, session selection and power controls.
+    It is selected for installed-system login; authentication remains the
+    responsibility of SDDM and the native Linux authentication stack.
 
-3. SYSTEM BUILD ARCHITECTURE
+catyos-plymouth
+    Provides a dedicated CatyOS boot theme using established Plymouth spinner
+    assets and original branding. This preserves upstream package-owned
+    animation files instead of modifying them directly.
+
+catyos-keyring
+    Distributes the public trust material required to authenticate CatyOS
+    packages and repository metadata. Private signing material is never
+    part of the distribution source or installed operating system.
+
+catyos-system-config
+    Provides distribution-specific system configuration as a separately
+    managed package. Its purpose is to keep system policy maintainable and
+    upgradeable without rebuilding the complete ISO. Refer to its package
+    recipe and installed file list for the exact configuration it owns.
+
+catyos-updater
+    Provides native Arch and CatyOS update detection, desktop notifications,
+    scheduled checks and user-confirmed full system upgrades through Pacman.
+    It keeps system updates independent of graphical Flatpak management.
+    The updater prevents full upgrades through its own interface during live
+    sessions, where a complete upgrade would be inappropriate.
+
+catyos-catrunner
+    Provides the distribution's custom CatRunner desktop application.
+    Its source and packaging are maintained separately from the ISO so that
+    application changes can be developed and shipped independently.
+    Consult the application repository for its detailed feature set.
+
+catyos-help-center
+    Provides an integrated graphical help and system-information experience.
+    Its Qt 6/QML and C++ architecture includes KDE integration and system
+    diagnostics such as CPU, memory, swap, storage and uptime information.
+    Existing KDE utilities are reused where they already provide a capability.
+
+catyos-notepad
+    Provides a native CatyOS text-editing application. Independent packaging
+    allows its file handling and interface to evolve separately from the
+    desktop environment. Kate remains available as an established editor.
+
+catyos-welcome
+    Provides the separately maintained graphical welcome application.
+    It remains part of the package ecosystem but is not explicitly selected
+    for the current ISO. This avoids making the welcome application a required
+    part of the live desktop.
+
+github-desktop-bin
+    Packages GitHub Desktop for the Linux desktop, providing an optional
+    graphical Git workflow for developers. It is a third-party application,
+    not an original CatyOS implementation.
+
+Exact dependencies, package versions, licenses and installed file ownership
+are defined by the corresponding PKGBUILD, .SRCINFO and source files.
+
+5. BUILD SYSTEM ARCHITECTURE
 ============================
 
-The build system separates package compilation from
-privileged operating system generation.
-
-    Custom package source code
-                |
-                v
-    catyos-packages repository
-                |
-                v
-    Rootless package builder
-                |
-                v
-    Shared localrepo directory
-                |
-                v
-    Package signing and publication
-                |
-                v
-    catyos-iso/localrepo
-                |
-                v
-    ArchISO profile + signed packages
-                |
-                v
-    Privileged ISO builder
-                |
-                v
-    mkarchiso
-                |
-                v
-    Bootable CatyOS ISO
-
-This architecture allows developers to modify and test
-individual packages without rebuilding the entire ISO.
-
-Benefits:
-
-    Independent component development
-    Selective package compilation
-    Reduced privileged execution
-    Centralized package registration
-    Signed package distribution
-    Shared development workflow
-    Separation of application and OS integration code
-
-
-4. CONTAINER ARCHITECTURE
-========================
-
-Both containers use an Arch Linux Toolbox base image:
-
-    quay.io/toolbx/arch-toolbox:latest
-
-4.1 PACKAGE BUILDER
-
-Container name:
-
-    catyos-pkg-builder
-
-Execution model:
-
-    Rootless Podman
-    Unprivileged builder account
-    Default memory limit: 4 GiB
-    Default CPU limit: 4
-    Default compilation jobs: 2
-
-Responsibilities:
-
-    Validate package sources
-    Execute makepkg
-    Compile custom applications
-    Generate Arch Linux packages
-    Export validated artifacts
-
-Package compilation must not run as root.
-
-Inspect container:
-
-    podman ps -a
-
-Enter container:
-
-    podman start catyos-pkg-builder
-    podman exec -it catyos-pkg-builder bash
-
-Enter as package builder:
-
-    podman exec -it --user builder \
-        catyos-pkg-builder bash
-
-
-4.2 ISO BUILDER
-
-Container name:
-
-    catyos-builder
-
-Execution model:
-
-    Rootful Podman
-    Privileged container
-    ISO repository mounted at /workspace
-
-Responsibilities:
-
-    Package signing
-    Repository database generation
-    Pacman keyring configuration
-    ArchISO execution
-    Filesystem image generation
-    Bootable ISO generation
-
-Inspect container:
-
-    sudo podman ps -a
-
-Enter container:
-
-    sudo podman start catyos-builder
-    sudo podman exec -it catyos-builder bash
-
-The privileged builder is not a strong security boundary.
-Only trusted and reviewed source code should execute here.
-
-
-5. DEVELOPER ENVIRONMENT PROVISIONING
-=====================================
-
-Required host tools:
-
-    Git
-    Podman
-    Bash
-    sudo
-    flock
-    Sufficient disk space and memory
-
-The development architecture is designed to work from
-different Linux distributions, including Fedora and Ubuntu.
-
-Fresh workspace setup:
-
-    mkdir -p ~/Documents/"OS build"
-    cd ~/Documents/"OS build"
-
-    git clone https://github.com/CatyOS/catyos-packages.git
-    git clone https://github.com/CatyOS/catyos-iso.git
-
-Provision package builder:
-
-    cd catyos-packages
-    ./setup.sh
-
-Provision ISO builder:
-
-    cd ../catyos-iso
-    ./setup.sh
-
-Existing containers are reused where possible.
-
-Missing dependencies are installed using full Arch Linux
-upgrade transactions to avoid unsupported partial upgrades.
-
-Container images and rolling-release dependencies are
-not currently pinned.
-
-Strict build reproducibility is not yet guaranteed.
-
-Existing-container provisioning has been tested.
-Fresh-machine provisioning requires further validation.
-
-
-6. CUSTOM PACKAGE MANAGEMENT
-=============================
-
-The package registry is located at:
-
-    catyos-packages/packages/registry.conf
-
-The registry defines which custom packages participate
-in the active build and publication pipeline.
-
-Target active package registry:
-
-    calamares
-    catyos-branding
-    catyos-welcome
-
-Paused package:
-
-    catyos-sddm-theme
-
-The Singularity theme source is preserved but is intended
-to remain excluded from the active package registry and ISO.
-
-Inspect the actual active registry:
-
-    cd ~/Documents/"OS build"/catyos-packages
-    cat packages/registry.conf
-
-Each custom package contains a PKGBUILD and relevant
-source code, metadata and licensing information.
-
-Native application packages may additionally contain:
-
-    CMakeLists.txt
-    C++ source files
-    QML source files
-    Application assets
-    Desktop integration files
-    Deterministic source archive
-    refresh-source.sh
-    .SRCINFO
-
-The package build pipeline supports selective compilation.
-
-Build every registered package:
-
-    ./build.sh
-
-Build only the branding package:
-
-    ./build.sh catyos-branding
-
-Build only the Welcome application:
-
-    BUILD_JOBS=2 ./build.sh catyos-welcome
-
-Build multiple selected packages:
-
-    ./build.sh catyos-branding catyos-welcome
-
-Package sources are transferred into the rootless builder.
-
-Compilation runs as the unprivileged builder account.
-
-Validated artifacts are exported to:
-
-    ../localrepo/
-
-Rebuilding packages invalidates the existing shared
-repository database.
-
-The repository must be published again before ISO generation.
-
-
-7. PACKAGE SIGNING AND PUBLICATION
-==================================
-
-Run from catyos-packages:
-
-    ./publish.sh
-
-The publication pipeline:
-
-    1. Loads the active package registry.
-    2. Validates required package artifacts.
-    3. Stages packages for publication.
-    4. Signs packages using the development signing key.
-    5. Validates package signatures.
-    6. Generates the Pacman repository database.
-    7. Synchronizes shared and ISO-local repositories.
-
-Development signing keys are stored inside:
-
-    /root/catyos-signing
-
-This path belongs to the privileged ISO builder.
-
-Private signing keys must never enter Git.
-
-Each developer maintains an independent development key.
-
-Package signatures are required.
-Repository database signatures are currently optional.
-
-Inspect published repository:
-
-    cd ~/Documents/"OS build"/catyos-iso
-    ls -lh localrepo/
-
-Inspect repository database:
-
-    tar -tzf localrepo/catyos.db.tar.gz
-
-Verify repository synchronization:
-
-    diff -qr --exclude=.build.lock ../localrepo localrepo
-
-Verify Welcome package signature:
-
-    sudo podman exec catyos-builder \
-        pacman-key --verify \
-        /workspace/localrepo/catyos-welcome-0.1.0-1-x86_64.pkg.tar.zst.sig \
-        /workspace/localrepo/catyos-welcome-0.1.0-1-x86_64.pkg.tar.zst
-
-The signature command above applies to version 0.1.0-1.
-Update the filename when the package version changes.
-
-Publication is not fully atomic against interruption.
-
-An interrupted publication must be completed successfully
-before attempting ISO generation.
-
-Publication means publishing to the local signed repository.
-It does not automatically upload packages to GitHub.
-
-
-8. CATYOS BRANDING PACKAGE
-==========================
-
-Package:
-
-    catyos-branding
-
-Current developed version:
-
-    0.1.0-3
-
-Responsibilities:
-
-    Operating system identity
-    CatyOS os-release metadata
-    Branding installation lifecycle
-    Branding restoration after filesystem package updates
-
-The package uses a Pacman hook to maintain the CatyOS
-identity when the filesystem package is updated.
-
-The branding package has passed isolated installation,
-reinstallation, removal and upgrade lifecycle tests.
-
-The package must not unnecessarily overwrite files
-owned by unrelated system packages.
-
-Full branding verification inside the next ISO remains
-pending.
-
-
-9. GRUB BOOTLOADER ARCHITECTURE
-===============================
-
-The original live ISO used systemd-boot for UEFI.
-
-The current development profile uses:
-
-    UEFI: GRUB
-    Legacy BIOS: Syslinux
-
-Configuration:
-
-    catyos-iso/profile/profiledef.sh
-
-Boot modes:
-
-    bios.syslinux
-    uefi.grub
-
-GRUB source files:
-
-    profile/grub/grub.cfg
-    profile/grub/loopback.cfg
-
-Theme assets:
-
-    profile/grub/theme/theme.txt
-    profile/grub/theme/logo.png
-    profile/grub/theme/selection_c.png
-    profile/grub/theme/unicode.pf2
-
-The GRUB theme follows a minimal monochrome design.
-
-Design principles:
-
-    Black background
-    White typography
-    CatyOS logo
-    Neutral selection highlight
-    Minimal visual distractions
-    Keyboard navigation
-    Automatic boot countdown
-    Developer credits
-
-Approved simplified GRUB menu:
-
-    Start CatyOS
-    Start CatyOS (Safe Graphics)
-    Advanced Options
-    Power Off
-    Reboot System
-
-Advanced Options preserves supported accessibility
-and diagnostic entries, including memory testing and
-UEFI firmware options where available.
-
-The direct Install CatyOS boot entry is being removed.
-
-Installation selection belongs to the graphical Welcome
-application rather than the bootloader.
-
-Default boot timeout:
-
-    10 seconds
-
-Safe Graphics currently uses the nomodeset kernel parameter.
-
-WARNING:
-
-    nomodeset may prevent KDE Wayland from starting
-    correctly on some hardware.
-
-    Safe Graphics is not yet a validated fallback mode.
-
-
-9.1 GRUB SYNTAX VALIDATION
-
-No ISO build is required for syntax validation.
-
-    cd ~/Documents/"OS build"/catyos-iso
-
-    sudo podman start catyos-builder
-
-    sudo podman exec catyos-builder \
-        grub-script-check /workspace/profile/grub/grub.cfg
-
-    sudo podman exec catyos-builder \
-        grub-script-check /workspace/profile/grub/loopback.cfg
-
-Inspect configured menu entries:
-
-    grep -E '^[[:space:]]*(menuentry|submenu)' \
-        profile/grub/grub.cfg
-
-Inspect theme configuration:
-
-    cat profile/grub/theme/theme.txt
-
-Preview logo asset on the host:
-
-    xdg-open profile/grub/theme/logo.png
-
-GRUB syntax validation does not render the actual theme.
-
-A real graphical preview of the complete boot menu
-requires a bootable GRUB test environment or ISO.
-
-The existing ISO does not contain the newly developed
-GRUB configuration.
-
-Complete graphical GRUB testing is deferred until a
-suitable bootable test environment is prepared.
-
-
-10. SYSLINUX BIOS SUPPORT
-=========================
-
-Legacy BIOS support is maintained through Syslinux.
-
-Configuration directory:
-
-    profile/syslinux/
-
-Important files:
-
-    syslinux.cfg
-    archiso_head.cfg
-    archiso_sys.cfg
-    archiso_sys-linux.cfg
-    archiso_tail.cfg
-    archiso_pxe.cfg
-    archiso_pxe-linux.cfg
-    splash.png
-
-Syslinux has been customized with CatyOS branding,
-monochrome colors and updated menu labels.
-
-The approved integration removes the redundant direct
-installation entry from the BIOS boot menu.
-
-Existing accessibility, network boot and diagnostic
-functionality should be preserved.
-
-Syslinux does not need to duplicate the GRUB interface
-exactly because the bootloaders have different capabilities.
-
-Inspect BIOS menu:
-
-    grep '^MENU LABEL' profile/syslinux/archiso_sys-linux.cfg
-
-Preview background asset:
-
-    xdg-open profile/syslinux/splash.png
-
-Actual BIOS boot testing remains pending.
-
-
-11. CATYOS WELCOME APPLICATION
-==============================
-
-Package:
-
-    catyos-welcome
-
-Developed version:
-
-    0.1.0-1
-
-Architecture:
-
-    x86_64
-
-Implementation:
-
-    C++17
-    Qt 6
-    Qt Quick
-    QML
-    CMake
-    Ninja
-
-Purpose:
-
-    Provide a native graphical entry point into
-    the CatyOS live environment.
-
-The application offers two primary actions:
-
-    Try CatyOS
-    Install CatyOS
-
-Try CatyOS closes the Welcome application and exposes
-the already running KDE Plasma desktop.
-
-Install CatyOS invokes the existing installer launcher:
-
-    /usr/local/bin/catyos-installer
-
-The launcher invokes Calamares using pkexec.
-
-The Welcome application itself runs without root privileges.
-
-The application is not a separate desktop environment.
-KDE Plasma initializes behind its fullscreen interface.
-
-Design:
-
-    Classic UNIX-inspired interface
-    Monochrome visual language
-    CatyOS logo
-    Minimal layout
-    Native Qt rendering
-    No embedded web browser
-    No Electron dependency
-
-The initial compressed package artifact is approximately
-28 KB, excluding runtime dependencies.
-
-
-11.1 SOURCE CODE STRUCTURE
-
-    packages/catyos-welcome/
-    |
-    |-- CMakeLists.txt
-    |-- src/
-    |   `-- main.cpp
-    |-- qml/
-    |   `-- Main.qml
-    |-- assets/
-    |   `-- logo.png
-    |-- integration/
-    |   `-- catyos-welcome.desktop
-    |-- PKGBUILD
-    |-- .SRCINFO
-    |-- LICENSE
-    |-- refresh-source.sh
-    `-- catyos-welcome-0.1.0.tar.gz
-
-main.cpp:
-
-    Application initialization
-    Command-line argument handling
-    QML engine configuration
-    WelcomeController
-    Installer process management
-    Preview-mode protection
-
-Main.qml:
-
-    Graphical application layout
-    Buttons
-    Status messages
-    Window behavior
-    Visual styling
-
-CMakeLists.txt:
-
-    Native application compilation
-    Qt resource embedding
-    Runtime linking
-    Installation configuration
-
-PKGBUILD:
-
-    Arch Linux package definition
-    Dependencies
-    Compilation instructions
-    Installation paths
-    Source integrity verification
-
-
-11.2 DEVELOPMENT WORKFLOW
-
-Enter package repository:
-
-    cd ~/Documents/"OS build"/catyos-packages
-
-Modify the relevant source files.
-
-Refresh the deterministic source archive:
-
-    bash packages/catyos-welcome/refresh-source.sh
-
-Validate the source archive:
-
-    bash packages/catyos-welcome/refresh-source.sh --check
-
-Regenerate .SRCINFO using makepkg --printsrcinfo inside
-the Arch package builder as the unprivileged builder.
-
-Rebuild only the Welcome package:
-
-    BUILD_JOBS=2 ./build.sh catyos-welcome
-
-Inspect generated artifact:
-
-    ls -lh ../localrepo/catyos-welcome-*.pkg.tar.zst
-
-There is no need to rebuild the ISO for ordinary
-Welcome application development.
-
-
-11.3 GRAPHICAL PREVIEW WITHOUT ISO GENERATION
-
-The application supports:
-
-    catyos-welcome --preview
-
-Preview mode:
-
-    Runs in a normal application window.
-    Does not require booting CatyOS.
-    Does not launch the real installer.
-    Allows testing graphical layout and buttons.
-
-The following preview procedure uses a temporary rootless
-Arch container with access to the host Wayland socket.
-
-It installs runtime dependencies inside the temporary
-container, not directly into the Fedora host.
-
-Requirements:
-
-    Active Wayland desktop session
-    Podman
-    Built Welcome package
-    Internet access for container dependencies
-
-Run from the host terminal:
-
-    (
-    set -Eeuo pipefail
-
-    cd ~/Documents/"OS build"/catyos-packages
-
-    PKG=$(realpath \
-        ../localrepo/catyos-welcome-0.1.0-1-x86_64.pkg.tar.zst)
-
-    test -f "$PKG"
-
-    SOCKET="$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"
-
-    test -S "$SOCKET"
-
-    podman run --rm \
-        --memory=3g \
-        --cpus=2 \
-        --security-opt label=disable \
-        --userns=keep-id \
-        --user 0 \
-        -v "$PKG:/tmp/welcome.pkg.tar.zst:ro" \
-        -v "$SOCKET:/tmp/catyos-wayland.sock" \
-        quay.io/toolbx/arch-toolbox:latest \
-        bash -c '
-            set -e
-
-            pacman -Syu --needed --noconfirm \
-                qt6-base \
-                qt6-declarative \
-                qt6-wayland \
-                ttf-dejavu
-
-            mkdir -p /tmp/catyos-preview
-
-            tar --zstd -xf /tmp/welcome.pkg.tar.zst \
-                -C /tmp/catyos-preview
-
-            uid=$(stat -c %u /tmp/catyos-wayland.sock)
-            gid=$(stat -c %g /tmp/catyos-wayland.sock)
-
-            install -d -m 700 -o "$uid" -g "$gid" \
-                /tmp/catyos-runtime
-
-            ln -s /tmp/catyos-wayland.sock \
-                /tmp/catyos-runtime/wayland-0
-
-            setpriv --reuid="$uid" --regid="$gid" \
-                --clear-groups \
-                env XDG_RUNTIME_DIR=/tmp/catyos-runtime \
-                WAYLAND_DISPLAY=wayland-0 \
-                QT_QPA_PLATFORM=wayland \
-                QT_QUICK_BACKEND=software \
-                /tmp/catyos-preview/usr/bin/catyos-welcome \
-                --preview
-        '
-    )
-
-Update the package filename when the version changes.
-
-The temporary container is removed when the preview exits.
-
-The Wayland socket grants the preview application access
-to the graphical session. Only preview trusted packages.
-
-SELinux label separation is disabled for this temporary
-container to allow the socket mount on Fedora.
-
-The original graphical preview was reported working.
-
-The exact preview command above should be revalidated
-on each developer host.
-
-Production live-session behavior remains untested.
-
-
-12. LIVE ENVIRONMENT INTEGRATION
+CatyOS separates application packaging from privileged image generation.
+
+    Custom package sources + PKGBUILD
+                    |
+                    v
+    Rootless Podman package builder
+                    |
+                    v
+    Validated candidate packages
+                    |
+                    v
+    Signing and transactional repository publication
+                    |
+                    v
+    Immutable repository generation
+                    |
+                    +----------------------+
+                    |                      |
+                    v                      v
+    ArchISO profile + repository      Remote package distribution
+                    |                      |
+                    v                      v
+    Privileged Podman ISO builder     Testing / stable channels
+                    |                      |
+                    v                      v
+    mkarchiso -> bootable ISO          Installed Pacman clients
+
+The package builder uses unprivileged makepkg inside a rootless container.
+The ISO builder uses a separate privileged container because filesystem
+mounting and ArchISO image construction require elevated capabilities.
+The privileged builder is not a security sandbox.
+
+This arrangement reduces unnecessary privileged execution, isolates build
+libraries from the host, supports selective compilation and makes package
+publication independent of ISO generation.
+
+6. CONTROLLED BUILD ENVIRONMENTS
 ================================
 
-Approved boot sequence:
+Builder images are digest-pinned rather than selected using a floating latest
+tag. The build system maintains an approved Arch repository snapshot and
+explicit dependency baselines in committed lock files.
 
-    Computer firmware
-            |
-            v
-    GRUB or Syslinux
-            |
-            v
-    Linux kernel and initramfs
-            |
-            v
-    systemd
-            |
-            v
-    SDDM live-user autologin
-            |
-            v
-    KDE Plasma Wayland
-            |
-            v
-    CatyOS Welcome
-            |
-            +----------------------+
-            |                      |
-            v                      v
-       Try CatyOS            Install CatyOS
-            |                      |
-            v                      v
-       KDE Desktop              Calamares
+    config/container-image.lock
+    config/repository-snapshot.lock
+    config/dependencies.lock
 
-SDDM configuration:
+The committed locks in each repository define the expected build environment.
+Snapshot pinning is a builder policy, not a restriction on the rolling-release
+updates available to installed CatyOS systems.
 
-    profile/airootfs/etc/sddm.conf.d/autologin.conf
-    profile/airootfs/etc/sddm.conf.d/10-wayland.conf
+Setup verifies container identity, environment configuration and dependency
+versions. Initialization records distinguish incomplete environments from
+ready builders. An interrupted compatible initialization can resume through
+the controlled setup workflow rather than blindly deleting the container.
+An environment becomes ready only after the required checks succeed.
 
-Live session account:
+Resource management detects host capabilities and applies suitable CPU,
+memory and compilation limits. Existing compatible builders and persistent
+package/source caches are reused to avoid unnecessary downloads and rebuilds.
 
-    live
+Exclusive operation locks protect shared repository state. Bounded lock
+waiting, active package-transaction checks and initialization recovery
+safeguards reduce the risk of concurrent modification or partial setup.
 
-Desktop session:
+These measures improve repeatability. They do not establish universal
+byte-for-byte reproducibility across every host and hardware configuration.
 
-    plasma
+7. PACKAGE SOURCE AND METADATA MANAGEMENT
+=========================================
 
-Display server:
+Custom packages follow native Arch packaging conventions:
 
-    wayland
+    PKGBUILD          Build recipe, dependencies and checksums
+    .SRCINFO          Generated package metadata
+    build.conf        Package-specific build policy where required
+    refresh-source.sh Package source archive maintenance where applicable
 
-The live Welcome integration uses:
+The central source management implementation uses deterministic archive
+ordering, normalized file permissions and ownership, fixed timestamps,
+consistent locale/timezone and gzip without embedded timestamps.
 
-    profile/airootfs/etc/xdg/autostart/catyos-welcome.desktop
+Normal package builds verify committed archives and checksums instead of
+silently regenerating sources. Intentional source changes require explicit
+source refresh and metadata synchronization. The build system compares
+committed .SRCINFO with generated metadata and rejects inconsistencies.
 
-    profile/airootfs/usr/local/bin/catyos-welcome-autostart
+The standard build policy uses normal makepkg dependency validation.
+The static policy applies to explicitly approved packages that primarily
+install configuration, scripts or assets without compilation. Runtime
+dependencies must still be declared correctly. Static packaging is not
+permission to bypass source integrity or metadata checks.
 
-The launcher is designed to:
+Published package contents are immutable for a given package filename.
+Changes to published contents require a corresponding version or release bump.
 
-    Verify the ArchISO live medium is mounted.
-    Restrict automatic execution to the live user.
-    Reject root execution.
-    Require a graphical runtime directory.
-    Prevent repeated automatic launches per boot.
-    Avoid launching on an installed system.
+8. BUILD AND MAINTENANCE SCRIPTS
+================================
 
-The previous direct installer autostart is being replaced.
+The following entry points are maintained in the source repositories.
+Read the repository documentation and inspect scripts before executing them.
 
-The normal Calamares desktop launcher is retained.
+catyos-packages/setup.sh
+    Prepares or validates the isolated package build environment, pinned
+    dependencies, persistent caches and initialization state.
 
-Pending integration tests:
+catyos-packages/build.sh
+    Compiles selected registered packages or the complete registered set.
+    Applies package build policy, source and metadata validation, and produces
+    candidate artifacts without automatically publishing them.
 
-    Welcome appears automatically after boot.
-    Try CatyOS reveals the desktop.
-    Install CatyOS displays Calamares correctly.
-    Calamares appears above the fullscreen Welcome window.
-    Closing Calamares restores the expected interface.
-    Repeated clicks do not create multiple installers.
-    Welcome does not autostart on an installed system.
+catyos-packages/publish.sh
+    Validates candidates and prepares a signed repository generation.
+    Production mode uses the project's authorized signing infrastructure.
+    Publication is separate from compilation and remote channel activation.
 
-Live-only files and packages must be reviewed during
-installed-system cleanup.
+catyos-packages/scripts/source-manager.sh
+    Centralized deterministic source archive management.
 
+catyos-packages/scripts/sync-metadata.sh
+    Synchronizes package metadata using native Arch packaging tooling.
 
-13. CALAMARES INSTALLER
-========================
+catyos-packages/scripts/resource-manager.sh
+    Hardware-aware resource management for the package build environment.
 
-Package:
+catyos-packages/scripts/repository-lock.sh
+    Coordinates exclusive access to shared repository operations.
 
-    calamares
+catyos-packages/scripts/repository-manager.sh
+    Supports repository preparation and management.
 
-Developed version:
+catyos-packages/scripts/repository-transaction.py
+    Handles repository transaction recovery, committed generation resolution
+    and generation activation.
 
-    3.4.2-2
+catyos-packages/scripts/validate-repository.py
+    Validates repository contents, metadata and signature requirements.
 
-Calamares provides established installation infrastructure.
+catyos-packages/scripts/prepare-production-repo.sh
+    Implements authorized production signing and repository preparation.
 
-Responsibilities include:
+catyos-packages/scripts/publish-remote.sh
+    Checks remote artifact consistency, publishes approved artifacts and
+    verifies the uploaded content. Channel activation is a separate action.
 
-    Disk partitioning
-    Filesystem configuration
-    System deployment
-    User account configuration
-    Bootloader installation
-    Installation progress reporting
+catyos-iso/setup.sh
+    Prepares or validates the isolated ArchISO build environment.
 
-CatyOS should use established and reviewed implementations
-for security-critical installation operations.
+catyos-iso/build.sh
+    Resolves the committed package repository, validates build readiness,
+    prepares an isolated session, invokes mkarchiso and validates the output.
+    Supports default, verbose and quiet output modes and a help option.
 
-Configuration directory:
+9. REPOSITORY PUBLICATION AND TRUST
+===================================
+
+The repository pipeline separates candidate compilation, cryptographic
+signing, local generation publication and remote distribution.
+
+Packages and repository databases are signed using GnuPG. Native repo-add
+creates Pacman repository metadata with package signatures included.
+Validation checks protect the integrity of the database and its artifacts.
+
+A generation represents an immutable repository state. Transactional
+activation prevents partially prepared repositories from becoming the
+selected generation. Previous generations can support controlled rollback.
+
+GitLab Generic Package Registry stores package artifacts and repository
+metadata. Cloudflare Workers route clients to the appropriate repository
+channel. The mirrorlist supplies the channel location to Pacman.
+
+Testing is used for integration validation; stable is intended for accepted
+production packages. Promotion is separate from upload so that publishing
+an artifact does not immediately expose it through the stable channel.
+Remote preflight checks detect conflicting artifacts, and uploaded contents
+are downloaded and compared for integrity.
+
+Public trust material is distributed by catyos-keyring. Signature checks must
+not be disabled to work around build, download or installation failures.
+
+10. NATIVE SYSTEM UPDATES AND APPLICATIONS
+==========================================
+
+Pacman manages the native operating system, including upstream Arch packages
+and CatyOS-specific packages. CatyOS System Update provides an integrated
+interface for detecting and initiating native upgrades.
+
+    /usr/bin/catyos-check-updates
+    /usr/bin/catyos-system-update
+    /usr/lib/systemd/user/catyos-update-check.service
+    /usr/lib/systemd/user/catyos-update-check.timer
+    /usr/share/applications/catyos-system-update.desktop
+
+The user-level systemd timer schedules update checks during graphical
+sessions. The updater uses pacman-contrib and fakeroot for its checking
+workflow, libnotify for notifications and Konsole for the confirmed upgrade
+workflow. Administrative operations use native sudo rather than a custom
+privilege escalation mechanism.
+
+Live-session upgrade protection applies to the updater interface; it is not
+intended as a system-wide prohibition on all privileged Pacman commands.
+Installed-system upgrades use the standard full upgrade model of Arch Linux.
+
+KDE Discover is intended for graphical Flatpak application management.
+Native Pacman integration into Discover is not part of the current design.
+Flatpak offers an additional application ecosystem without replacing Pacman
+as the distribution's native package manager. No Flatpak runtimes are bundled
+by default according to the documented package selection policy.
+
+11. BOOT AND HARDWARE ARCHITECTURE
+==================================
+
+GRUB provides the UEFI boot path and Syslinux supports legacy BIOS systems.
+Normal graphical boot uses Plymouth and early kernel mode setting. Safe
+Graphics and non-graphical troubleshooting paths provide alternatives when
+normal graphical initialization is unsuitable.
+
+Normal live boot uses copytoram=n quiet splash. The compressed filesystem
+remains accessible from the boot medium rather than being copied entirely
+into RAM; the medium must remain connected during the live session.
+
+The hardware foundation uses the native Linux kernel, udev, official Linux
+firmware, Intel and AMD microcode, SOF and ALSA firmware/configuration,
+Mesa, Wayland and XWayland. The architecture avoids forced driver selection
+or unnecessary custom hardware-detection services.
+
+Vendor-specific graphics assistance is outside the current implemented
+foundation. Broad firmware coverage is a design goal, not a guarantee that
+all hardware works without additional configuration or testing.
+
+12. NETWORKING AND SYSTEM SERVICES
+===================================
+
+NetworkManager is the primary network manager, with systemd-resolved handling
+DNS and wpa_supplicant as the default wireless backend. Competing networkd
+configuration is removed to prevent multiple managers controlling the same
+interfaces.
+
+KDE networking integration, Bluetooth, modem support, time synchronization
+and relevant virtualization services are retained. Nftables and PolicyKit
+support native connection sharing and authorized desktop network operations.
+
+Cloud-init is disabled for ordinary desktop live sessions. OpenSSH remains
+available but the SSH server is not automatically enabled. Upstream
+cryptographic policies are retained rather than introducing a custom
+cryptographic implementation.
+
+13. KDE DESKTOP AND USER EXPERIENCE
+====================================
+
+CatyOS uses KDE Plasma rather than creating a new desktop environment.
+The desktop-defaults package supplies distribution-level appearance and
+branding independently of operating system identity.
+
+The desktop uses Breeze-based styling, official wallpaper, compact CatyOS
+launcher artwork and selected desktop shortcuts. The canonical artwork
+repository keeps graphical assets separate from their system integration.
+Artwork attribution and licensing are tracked with package sources.
+
+Default user configuration is supplied through the ISO's /etc/skel overlay.
+It includes the KDE desktop right-click Open Terminal setting and an
+interactive Bash prompt that displays username, hostname and working
+directory in green while preserving normal command and output colors.
+
+Fastfetch integrates CatyOS identity and paw artwork. Rendering is intended
+for the actual desktop terminal and must be evaluated with the selected fonts.
+
+The curated application set includes established KDE utilities, Firefox and
+CatyOS-specific desktop applications. The ISO package list is the definitive
+reference for what is explicitly selected.
+
+14. INSTALLER AND INSTALLED-SYSTEM POLICY
+=========================================
+
+Calamares provides graphical disk configuration, filesystem deployment,
+account creation, locale/keyboard setup, bootloader installation and progress
+reporting. CatyOS integrates it through the configuration directory:
 
     profile/airootfs/etc/calamares/
 
-Important configuration:
+The configuration uses native mkinitcpio-compatible installer modules and
+an offline-first deployment approach. Installed-system cleanup removes
+live-only configuration and ArchISO initramfs overrides before generating
+the installed system's initramfs.
 
-    settings.conf
-    branding/catyos/
-    modules/
+NetworkManager, systemd-resolved and SDDM are explicitly enabled for the
+installed system. Live SDDM automatic login configuration is removed.
 
-Installer launcher:
+Authentication uses native PAM, shadow, SDDM, sudo and PolicyKit. Installed
+root password authentication is disabled by installer configuration.
+Administrative access uses the wheel group with password-authenticated sudo.
+Installer account policy reserves the live username and requires a strong
+password. Custom authentication mechanisms are not introduced.
 
-    profile/airootfs/usr/local/bin/catyos-installer
+Mandatory cleanup checks cover the locked root password, absence of the
+live account, valid sudo configuration and absence of live SDDM autologin.
+Failed mandatory checks are designed to abort installation.
 
-The installer is compiled and distributed through the
-CatyOS signed local package repository.
-
-Successful compilation does not establish that the
-complete installation process is functional.
-
-A full installation test using an isolated virtual disk
-remains mandatory before public release.
-
-Never test an unvalidated installer on a developer's
-primary physical operating system disk.
-
-
-14. SINGULARITY SDDM THEME
-==========================
-
-Package:
-
-    catyos-sddm-theme
-
-Latest built artifact:
-
-    0.2.0-1
-
-Source location:
-
-    catyos-packages/packages/catyos-sddm-theme/
-
-Singularity was developed as an experimental CatyOS
-login screen with astronomical visual effects.
-
-Features explored:
-
-    Native QML interface
-    Animated celestial effects
-    Clock
-    Login form
-    Session selector
-    Power controls
-    CatyOS branding
-
-Development decision:
-
-    Preserve the source code.
-    Pause active integration.
-    Exclude it from the active package registry.
-    Exclude it from the ISO.
-
-The project is moving toward a simpler, classic
-UNIX-inspired login experience.
-
-The latest Singularity graphical behavior has not been
-fully validated.
-
-Preserving experimental source does not imply that the
-package is approved for production distribution.
-
-
-15. ISO GENERATION
-===================
-
-ISO generation is currently deferred.
-
-The following commands document the build procedure
-for future use. Do not execute them until approved.
-
-    cd ~/Documents/"OS build"/catyos-packages
-
-    ./publish.sh
-
-    cd ../catyos-iso
-
-    ./build.sh
-
-The ISO build pipeline:
-
-    Validates local repository synchronization.
-    Generates the Pacman build configuration.
-    Configures access to the signed local repository.
-    Invokes mkarchiso.
-    Generates the live root filesystem.
-    Compresses the filesystem using SquashFS.
-    Generates the bootable ISO image.
-
-Generated files:
-
-    work/
-    out/
-
-The existing work directory may contain root-owned files.
-
-Permission-denied messages while inspecting work/ are
-expected for protected filesystem contents.
-
-Do not recursively change permissions or ownership
-of the generated live root filesystem.
-
-Do not blindly remove work/ while mounts or build
-processes remain active.
-
-Current compression:
-
-    SquashFS
-    XZ compression
-
-A previous build caused high CPU temperatures and a
-host system freeze.
-
-A future build should use a fresh validated workspace
-and a controlled compression worker count.
-
-A four-worker limit has been proposed but has not
-been applied as part of this documentation update.
-
-No new ISO should be generated until the current
-component development phase is complete.
-
-
-16. DEVELOPER COLLABORATION
-===========================
-
-Both developers maintain the same repository layout.
-
-Before starting development:
-
-    cd ~/Documents/"OS build"/catyos-packages
-    git pull --ff-only
-
-    cd ../catyos-iso
-    git pull --ff-only
-
-Only rebuild packages whose source or build configuration
-has changed.
-
-Example application development workflow:
-
-    1. Pull latest source code.
-    2. Modify application source.
-    3. Refresh source archive.
-    4. Update package metadata.
-    5. Build the selected package.
-    6. Preview and test the application.
-    7. Review Git changes.
-    8. Commit approved source changes.
-    9. Publish local packages when required.
-   10. Rebuild the ISO only when explicitly scheduled.
-
-Package compilation and ISO compilation are separate
-development operations.
-
-GitHub Actions and automated release infrastructure
-remain deferred.
-
-Review source changes:
-
-    git status --short
-    git diff
-    git diff --check
-
-Inspect untracked files separately before staging.
-
-Do not blindly use git add . when generated artifacts,
-private files or experimental source may be present.
-
-
-17. SECURITY AND RELEASE POLICY
+15. ISO GENERATION AND ARTIFACTS
 ================================
 
-Never commit:
+The ISO build pipeline performs environment verification, operation locking,
+repository selection, package repository preparation, isolated session
+creation, native ArchISO generation and artifact validation/publication.
 
-    Private signing keys
-    Passwords
-    Access tokens
-    SSH private keys
-    Personal configuration
-    Network credentials
-    Generated package binaries
-    Unreviewed ISO images
-    Temporary build directories
+The pipeline maintains persistent caches separately from isolated build
+sessions. Structured terminal output exposes build stages while technical
+logs retain diagnostic detail. Output filtering does not replace those logs.
 
-Development signing keys must remain separate from
-future production release keys.
+The artifact model includes a bootable ISO, SHA-256 checksum and JSON build
+provenance manifest. Provenance records the inputs needed to identify the
+build, including source revisions, dependency locks and repository state.
+Those per-build values belong in artifact metadata, not this architecture
+handbook.
 
-Package source checksums must be validated.
-
-Package compilation must remain unprivileged.
-
-Privileged ISO generation must execute trusted code only.
-
-The current package repository requires package signatures.
-
-Production release signing, reproducibility and
-automated verification remain future work.
-
-Before public release, audit the generated filesystem for:
-
-    Embedded credentials
-    Shared authentication secrets
-    Persistent machine identifiers
-    Unexpected user accounts
-    Live-user credentials and autologin
-    Network profiles
-    Unnecessary services
-    Incorrect filesystem permissions
-    Installer cleanup failures
-    Licensing and asset redistribution requirements
-
-The initial ISO audit was preliminary.
-A complete release security audit remains pending.
-
-
-18. DEVELOPMENT VALIDATION REPORT
-==================================
-
-COMPLETED OR PREVIOUSLY VERIFIED
-
-    Initial physical live ISO boot
-    Basic hardware detection
-    KDE Plasma Wayland live environment
-    Package repository separation
-    Rootless package compilation
-    Privileged ISO builder setup
-    Custom branding package lifecycle tests
-    Selective package compilation
-    Package signing and publication pipeline
-    Local repository synchronization
-    Existing-container provisioning
-    Native Welcome application implementation
-    Welcome package compilation
-    Welcome graphical preview reported working
-    Singularity package compilation
-
-IMPLEMENTED OR APPROVED FOR INTEGRATION
-
-    GRUB UEFI migration
-    Custom monochrome GRUB theme
-    Syslinux CatyOS branding
-    Simplified boot menu
-    Welcome package registration
-    Live-only Welcome autostart
-    Removal of direct installer boot entry
-    Singularity exclusion from active distribution
-
-The latest integration and publication commands were
-provided to the developers.
-
-Their complete successful execution has not yet been
-independently confirmed by diagnostic output.
-
-PENDING VALIDATION
-
-    Latest package registry state
-    Latest signed repository contents
-    Final GRUB syntax validation
-    Actual GRUB graphical rendering
-    Legacy BIOS boot testing
-    Safe Graphics functionality
-    Welcome fullscreen live behavior
-    Calamares window stacking
-    Installer cancellation behavior
-    Complete graphical installation
-    Installed-system boot
-    Installed-system cleanup
-    Fresh-machine environment provisioning
-    Complete release security audit
-    Production signing infrastructure
-
-DEFERRED
-
-    Fresh CatyOS ISO compilation
-    Public ISO release
-    GitHub Actions
-    Automated release pipeline
-
-
-19. DEVELOPMENT ROADMAP
-========================
-
-Current phase:
-
-    Complete individual operating system components.
-
-Planned components:
-
-    Refined CatyOS Welcome experience
-    First-time setup application
-    Classic CatyOS login screen
-    Classic CatyOS lock screen
-    Installed-system branding
-    Installer configuration improvements
-    Live environment cleanup
-    System performance optimization
-
-Future integration phase:
-
-    Review both repositories.
-    Validate custom packages.
-    Publish signed local repository.
-    Generate a fresh ISO.
-    Test UEFI and BIOS boot.
-    Test installation using virtual disks.
-    Validate the installed operating system.
-    Perform hardware compatibility testing.
-    Complete release security audit.
-
-Future release phase:
-
-    Production signing
-    Release verification
-    Distribution infrastructure
-    Automated CI/CD
-    Public documentation
-    Contributor onboarding
-
-The next ISO build will take place only after the
-required component development and integration work
-has been completed.
-
-
-20. ENGINEERING PRINCIPLES
-==========================
-
-Source code is the source of truth.
-
-Build individual components before integrating them.
-
-Prefer native applications where appropriate.
-
-Reuse established security-critical infrastructure.
-
-Keep package development separate from ISO generation.
-
-Preserve experimental source without distributing
-unfinished components.
-
-Do not confuse successful compilation with successful
-runtime behavior.
-
-Do not confuse successful live boot with successful
-operating system installation.
-
-Every public release must be reviewed, tested and
-security audited.
-
-END OF DOCUMENT
-
-
-21. CATYOS DESKTOP DEFAULTS
+16. CONTRIBUTOR QUICK START
 ===========================
 
-21.1 PACKAGE ARCHITECTURE
-
-Package: catyos-desktop-defaults
-Version: 0.1.0-1
-Architecture: any
-
-Repository:
-https://github.com/CatyOS/catyos-packages
-
-Responsibilities:
-- Native KDE Plasma desktop defaults.
-- Official CatyOS wallpaper.
-- Distribution-level appearance configuration.
-- Foundation for future desktop customization.
-
-System identity remains independently managed by
-the catyos-branding package.
-
-
-21.2 ARTWORK INTEGRATION
-
-Canonical artwork repository:
-https://github.com/CatyOS/catyos-artworks
-
-Default wallpaper source:
-kde/wallpapers/default/catyos-default.png
-
-Artwork license:
-CC-BY-SA-4.0
-
-Desktop configuration license:
-MIT
-
-Artwork attribution, source revision and SHA256 checksum
-are recorded in the package's ARTWORK-SOURCE file.
-
-
-21.3 KDE LOOK-AND-FEEL INTEGRATION
-
-Theme identifier:
-org.catyos.desktop
-
-Installation directory:
-/usr/share/plasma/look-and-feel/org.catyos.desktop/
-
-Wallpaper installation directory:
-/usr/share/wallpapers/CatyOS/
-
-Initial appearance:
-- Breeze application style.
-- Breeze Dark color scheme.
-- Breeze Dark icons.
-- Breeze cursor theme.
-- CatyOS default wallpaper.
-
-
-21.4 HOST ENVIRONMENT ISOLATION
-
-Desktop defaults are provided through static package files.
-
-The package must not execute wallpaper application commands
-against the developer's running graphical session.
-
-No host D-Bus interaction is required during package creation.
-
-Graphical runtime testing must be performed inside an
-isolated virtual machine or booted CatyOS environment.
-
-
-21.5 DEVELOPMENT STATUS
-
-Completed:
-- Package source directory.
-- KDE theme metadata.
-- Wallpaper package metadata.
-- Artwork attribution and provenance.
-- PKGBUILD and SHA256 checksums.
-- PKGBUILD shell syntax validation.
-
-Pending:
-- Package source verification through makepkg.
-- Package compilation and artifact validation.
-- Signed repository publication.
-- ISO profile integration.
-- Legacy wallpaper script replacement.
-- Live and installed desktop runtime testing.
-- Confirmation of original artwork redistribution rights.
-
-Native wallpaper behavior has not yet been runtime validated.
-
-
-
-21.6 PACKAGE-SPECIFIC BUILD POLICY
-
-The CatyOS package builder supports two build policies:
-
-- standard: Normal makepkg dependency validation.
-- static: Dependency checks skipped during package creation.
-
-The default policy is standard.
-
-Static packages explicitly declare BUILD_POLICY=static
-inside their build.conf file.
-
-Configuration is parsed without executing shell commands.
-Unknown build policies terminate the build.
-
-Runtime dependencies remain declared in PKGBUILD.
-
-The catyos-desktop-defaults package uses the static policy
-because it installs configuration and artwork without
-compiling or executing KDE components.
-
-
-21.7 DETERMINISTIC SOURCE MANAGEMENT
-
-Package sources are bundled into a deterministic archive.
-
-The refresh-source.sh script provides two modes:
-
---refresh
-    Regenerate the archive and PKGBUILD checksums.
-
---check
-    Validate that the archive matches the current sources.
-
-The package builder automatically executes source validation
-before makepkg source verification.
-
-
-21.8 PACKAGE BUILD STATUS
-
-The initial catyos-desktop-defaults package artifact
-has been generated successfully.
-
-Artifact:
-catyos-desktop-defaults-0.1.0-1-any.pkg.tar.zst
-
-Shared repository:
-../localrepo/
-
-Package content validation, signing, ISO integration
-and graphical runtime testing remain separate milestones.
-
-
-
-21.9 ISO PROFILE INTEGRATION
-
-The catyos-desktop-defaults package is registered in:
-
-profile/packages.x86_64
-
-The global KDE configuration is maintained in:
-
-profile/airootfs/etc/xdg/kdeglobals
-
-The CatyOS Look-and-Feel identifier is:
-
-org.catyos.desktop
-
-This replaces the previous Breeze Dark Look-and-Feel
-selection while retaining the intended Breeze appearance.
-
-The native wallpaper package is installed under:
-
-/usr/share/wallpapers/CatyOS/
-
-The legacy wallpaper autostart mechanism must be disabled
-before isolated runtime testing to prevent interference
-with native KDE wallpaper initialization.
-
-Runtime behaviour remains unverified until tested inside
-an isolated CatyOS environment.
-
-
-
-21.10 LEGACY WALLPAPER MIGRATION
-
-The legacy wallpaper autostart entry is disabled using:
-
-Hidden=true
-
-The existing wallpaper script and assets are temporarily
-retained for development rollback.
-
-Native wallpaper initialization must be validated without
-executing the legacy wallpaper application command.
-
-After successful isolated runtime validation, obsolete
-scripts and redundant assets can be removed.
-
-No developer host graphical session is required for
-this configuration change.
-
-21.11 DESKTOP WEBSITE SHORTCUT
-
-The catyos-desktop-defaults package is being extended
-to provide the official CatyOS website shortcut.
-
-The implementation consists of:
-
-- Native desktop link
-- Official CatyOS icon
-- First-login initialization script
-- KDE XDG autostart entry
-- Persistent per-user initialization marker
-
-The initialization mechanism does not require root
-privileges or graphical D-Bus communication.
-
-It is intended to support live and installed users.
-
-Package integration and isolated runtime validation
-remain pending.
-
-21.12 DESKTOP DEFAULTS PACKAGE RELEASE 0.1.0-2
-
-The native desktop defaults package has been extended
-with the official CatyOS website shortcut.
-
-The implementation includes:
-
-- Native desktop link
-- Official CatyOS icon
-- Per-user initialization script
-- KDE XDG autostart integration
-- Explicit runtime dependencies
-- Deterministic source archive integration
-
-The existing ISO package registration remains unchanged.
-
-The updated package must be rebuilt, validated, signed
-and published to the shared local package repository.
-
-No integrated ISO build has been performed for this
-release. Graphical runtime validation remains pending.
-
-22. GRUB ARTWORK INTEGRATION
-
-22.1 CANONICAL ARTWORK SOURCE
-
-The original CatyOS GRUB graphical theme is maintained
-in the catyos-artworks repository by Alison Pinto.
-
-Pinned artwork revision:
-48e348f3a14e9d71319a2424e36efce9d8794055
-
-22.2 ASSET SYNCHRONIZATION
-
-The scripts/sync-grub-assets.sh utility imports the
-original theme assets into profile/grub/theme/.
-
-The synchronization process includes:
-
-- Revision-pinned Git asset extraction
-- Required asset validation
-- Byte-for-byte integrity verification
-- SHA256 checksum generation
-- Artwork attribution
-
-22.3 DESIGN PRESERVATION
-
-The original graphical design remains unchanged.
-
-No modifications are made to the theme layout,
-cat illustration, colours, fonts, border graphics
-or selection indicators.
-
-22.4 VALIDATION STATUS
-
-Source integration is performed independently of
-the complete ISO build.
-
-ArchISO asset inclusion, graphical runtime behaviour,
-resolution compatibility and third-party redistribution
-licenses remain subject to validation.
-
-22.5 ARCHISO ASSET INCLUSION VALIDATION
-
-Validation environment:
-
-- ArchISO: 92-1
-- GRUB: 2:2.16-1
-
-The ArchISO _make_bootmode_uefi.grub function
-recursively copies non-configuration files and
-directories from profile/grub/ into the ISO's
-/boot/grub/ directory.
-
-The existing CatyOS theme directory is therefore
-supported by the native ArchISO build mechanism.
-
-Validation results:
-
-- All 16 asset checksums passed.
-- Original theme configuration is byte-for-byte identical.
-- Main GRUB configuration syntax passed.
-- Loopback configuration syntax passed.
-- Recursive theme inclusion mechanism confirmed.
-- No ArchISO modifications required.
-
-Final ISO asset inclusion and graphical runtime
-behaviour remain pending.
-
-Third-party font and icon redistribution rights
-must be verified before public distribution.
-
-23. PRE-BUILD INTEGRATION AND SECURITY AUDIT
-
-23.1 CUSTOM PACKAGE REPOSITORY
-
-The following custom package artifacts are available:
-
-- calamares 3.4.2-2
-- catyos-branding 0.1.0-3
-- catyos-desktop-defaults 0.1.0-2
-- catyos-welcome 0.1.0-1
-
-All four packages have detached signature files.
-
-The shared package repository and ISO-local package
-repository were compared successfully.
-
-Cryptographic signature verification is a separate
-validation requirement.
-
-23.2 PRELIMINARY SECURITY AUDIT
-
-The preliminary audit completed on 1 December 2026.
-
-Results:
-
-- No private key content matches in tracked files.
-- No hardcoded credential matches in tracked files.
-- No tracked compiled package or ISO artifacts detected.
-- Git whitespace validation passed.
-- All 16 GRUB integrity checks passed.
-- Existing GnuPG configuration files require review.
-
-These results do not constitute an exhaustive
-security certification.
-
-23.3 PHYSICAL HARDWARE TESTING STRATEGY
-
-Virtual machine testing has been deferred.
-
-The next CatyOS ISO will be flashed onto an 8 GB
-USB drive for physical live-environment testing.
-
-The host Fedora and Windows bootloaders must not
-be modified during development or live testing.
-
-23.4 WEBSITE STATUS
-
-The official CatyOS website implementation is
-complete for the current development milestone.
-
-23.5 REMAINING VALIDATION
-
-- Extended source security review.
-- Cryptographic package signature verification.
-- Final source repository review.
-- ISO generation and integrity verification.
-- Physical live USB testing.
-- Third-party artwork redistribution rights.
-
-24. CLEAN ISO BUILD PREPARATION
-
-24.1 PREVIOUS BUILD PRESERVATION
-
-Previous ISO images and working directories are
-archived outside the source repositories under:
-
-build-backups/<timestamp>/
-
-This preserves earlier build artifacts for debugging
-and fallback purposes.
-
-24.2 CLEAN BUILD POLICY
-
-Each new development milestone uses a fresh
-ArchISO working directory.
-
-The signed custom package repository is preserved.
-
-Existing build processes and active filesystem
-mounts must be checked before archiving old
-working directories.
-
-24.3 CURRENT DEVELOPMENT MILESTONE
-
-The next ISO integrates:
-
-- CatyOS branding
-- Native CatyOS welcome application
-- CatyOS KDE desktop defaults
-- Official default wallpaper
-- Desktop website shortcut
-- Alison's original GRUB theme
-- Calamares installer
-
-Physical runtime validation remains pending.
-
-
-## Deterministic Source Management Standardization
-
-### Engineering objective
-
-Ensure CatyOS package sources can be verified consistently
-across supported developer host environments without manual
-archive regeneration during normal builds.
-
-### Identified portability defect
-
-Git does not preserve all filesystem permission bits.
-Different developer umask configurations previously caused
-different source archive checksums despite identical content.
-
-### Centralized implementation
-
-Repository: catyos-packages
-
-Components:
-
-- scripts/source-manager.sh
-- scripts/sync-metadata.sh
-- Package-specific refresh-source.sh wrappers
-- scripts/build-packages.sh integration
-
-Source archive standards:
-
-- GNU tar format
-- Deterministic filename ordering
-- Epoch-zero modification timestamps
-- Numeric UID and GID set to zero
-- Normalized file and directory permissions
-- UTC timezone
-- C locale
-- gzip compression without embedded timestamps
-
-### Source management policy
-
-Normal package builds verify committed sources.
-They must not silently regenerate archives or checksums.
-
-Intentional source modifications require an explicit refresh.
-
-Package metadata is generated using native Arch Linux makepkg
-inside the isolated package builder.
-
-### Validated environments
-
-- Fedora host
-- Arch Linux package builder
-- GNU tar 1.35
-- gzip 1.14 and 1.15
-- umask 0022, 0002 and 0077
-
-All three managed packages passed archive and checksum
-verification in fresh local Git checkouts and inside the
-existing Arch Linux package builder.
-
-### Managed packages
-
-- catyos-desktop-defaults
-- catyos-welcome
-- catyos-sddm-theme
-
-The SDDM theme remains outside the active package registry.
-
-### Remaining limitations
-
-- Full multi-file transactional refresh is not implemented.
-- Metadata synchronization remains a separate operation.
-- Actual Kubuntu developer validation remains pending.
-- Complete package compilation and ISO validation after
-  infrastructure changes remain pending.
-- Universal byte-for-byte reproducibility is not guaranteed.
-
-## Hardware-Aware Build Resource Management
-
-### Objective
-
-Provide hardware-aware package compilation without requiring
-developers to manually configure container resources.
-
-### Resource Detection
-
-The package repository provides scripts/resource-manager.sh.
-
-Fresh package builders derive CPU quotas, memory limits and
-parallel compilation defaults from detected host resources.
-
-Approximately half of host memory and CPU capacity is selected
-by default, subject to validation.
-
-### Existing Container Policy
-
-Existing compatible package builders retain their configured
-CPU and memory limits.
-
-Compilation parallelism is calculated from those limits.
-
-Containers are not automatically stopped, deleted or recreated
-for resource configuration changes.
-
-### Developer Overrides
-
-CATYOS_MEMORY_MB: Requested memory allocation in MiB.
-CATYOS_CPUS: Requested CPU quota.
-BUILD_JOBS: Requested parallel compilation jobs.
-
-Memory and CPU overrides configure fresh package builders.
-Existing builder limits remain unchanged.
-
-### Confirmed Fedora Validation
-
-Host CPU threads: 8
-Host memory: 7197 MiB
-Cgroup version: v2
-Cgroup manager: systemd
-
-Automatic resource defaults:
-- Memory: 3598 MiB
-- CPU quota: 4
-- Compilation jobs: 1
-
-Existing package builder:
-- Memory: 4096 MiB
-- CPU quota: 4
-- Compilation jobs: 2
-
-Host and existing container resource detection passed.
-
-### Remaining Limitations
-
-Full compilation validation remains pending.
-Explicit container resizing is not automatically enabled.
-Live memory pressure and CPU affinity are not evaluated.
-Cross-distribution validation remains pending.
-
-## Standardized Container Lifecycle and Host Preflight
-
-### Container Lifecycle
-
-Both repositories maintain identical container-manager.sh utilities.
-
-The lifecycle manager:
-- Verifies pinned base image compatibility.
-- Rejects missing or incompatible containers.
-- Reuses running compatible containers.
-- Starts stopped compatible containers.
-- Validates basic command execution readiness.
-- Preserves existing containers on failure.
-
-Automatic container deletion and recreation are prohibited.
-
-### Host Preflight
-
-Both repositories maintain identical host-preflight.sh utilities.
-
-Host validation covers:
-- x86_64 architecture.
-- Required host commands.
-- Rootless package builder execution.
-- Availability of sudo for rootful operations.
-- Distribution and tool version reporting.
-
-Dependency installation instructions are provided for Fedora,
-Ubuntu and Kubuntu.
-
-The preflight utility does not install dependencies automatically.
-
-### Validation Limitations
-
-Full entry-point execution and cross-distribution validation
-remain pending.
-
-Host preflight integration into entry-point scripts remains
-a separate implementation task.
-
-## Build Environment Dependency Baselines
-
-Both repositories provide scripts/dependency-manager.sh.
-
-Each builder maintains a separate config/dependencies.lock
-manifest containing its installed package names and versions.
-
-Supported operations:
-- --capture: Record an existing dependency environment.
-- --check: Detect differences from the recorded baseline.
-
-Existing manifests are not automatically overwritten.
-
-Dependency inventories are generated using pacman -Q
-and normalized using deterministic sorting.
-
-The dependency manager does not install, upgrade or
-downgrade packages.
-
-These manifests detect dependency drift but do not enforce
-identical package installation during fresh setup.
-
-Arch Linux Archive snapshot selection and cross-host
-validation remain pending.
-
-Existing containers and signing environments are preserved.
-
-## Repository Snapshot Standardization
-
-### Dependency Audit Findings
-
-Package builder last successful transaction: 2026-11-28.
-ISO builder last successful transaction: 2026-11-27.
-
-Both builders use the official core and extra repositories.
-
-Recorded dependency inventories:
-- Package builder: 300 packages.
-- ISO builder: 226 packages.
-
-### Snapshot Candidate
-
-Candidate Arch Linux Archive date: 2026/11/29.
-
-Both repositories maintain identical
-config/repository-snapshot.candidate files.
-
-The scripts/snapshot-manager.sh utility validates snapshot
-dates and generates deterministic mirror configurations.
-
-### Safety Policy
-
-The candidate snapshot is not an approved installation lock.
-
-Existing mirror configurations and installed dependencies
-remain unchanged.
-
-Snapshot availability and compatibility with dependency
-manifests must be verified before activation.
-
-Package builder, ISO builder and ISO package installation
-must eventually use the same approved repository snapshot.
-
-Snapshot updates require deliberate review and validation.
-Security updates must not be indefinitely postponed.
-
-## Repository Snapshot Compatibility Results
-
-Candidate snapshot: 2026/11/29.
-
-Remote repository availability:
-- core: HTTP 200.
-- extra: HTTP 200.
-
-Repository metadata:
-- core: 300 package records.
-- extra: 15295 package records.
-
-Package builder:
-- Total dependencies: 300.
-- Matching versions: 299.
-- Version mismatches: 1.
-- Missing packages: 0.
-
-ISO builder:
-- Total dependencies: 226.
-- Matching versions: 225.
-- Version mismatches: 1.
-- Missing packages: 0.
-
-The only mismatched package in both environments is shadow.
-
-Installed version: 4.20.0.arch1-1.
-Snapshot version: 4.20.4.arch1-1.
-
-Combined manifest compatibility: 99.62 percent.
-
-The proposed resolution is controlled alignment with the
-2026/11/29 repository snapshot, subject to validation.
-
-No package upgrades or mirror changes have been performed.
-Existing dependency manifests remain unchanged.
-
-Repository metadata comparison does not establish binary
-reproducibility or complete dependency resolution.
-
-## Controlled Repository Snapshot Migration
-
-Approved repository snapshot: 2026/11/29.
-
-Both build environments were aligned with the selected
-Arch Linux Archive repository snapshot.
-
-Dependency migration:
-- Package: shadow.
-- Previous version: 4.20.0.arch1-1.
-- Updated version: 4.20.4.arch1-1.
-- Package builder dependency count: 300.
-- ISO builder dependency count: 226.
-- Unexpected dependency version changes: zero.
-
-Post-migration validation:
-- Package inventory comparison passed.
-- Shadow package file-presence checks passed.
-- Non-root builder account validation passed.
-- Essential ISO build tools were available.
-- Updated dependency baselines passed.
-
-Dependency manifest SHA256 checksums:
-
-Package builder:
-2cf3e3b4f69f6a88f0335d1c9dc0480f9b9a985ff3e7bfad2de6424ee1d35c9b
-
-ISO builder:
-3e5bba2f8ce840ee639756703727a059a20b90d55abff9697882239362097eb0
-
-Existing container identities, signing keys and build
-artifacts were preserved.
-
-The selected repository snapshot is approved, but
-permanent snapshot enforcement in setup and ISO build
-configuration remains pending.
-
-Fresh-clone builds and cross-host reproducibility
-have not yet been validated.
-
-## Permanent Repository Snapshot Policy
-
-The approved Arch Linux Archive snapshot is 2026/11/29.
-
-Both CatyOS infrastructure repositories maintain an
-identical config/repository-snapshot.lock file.
-
-Infrastructure configuration responsibilities:
-
-- container-image.lock: immutable base image reference.
-- repository-snapshot.lock: approved repository date.
-- dependencies.lock: expected installed package inventory.
-- snapshot-manager.sh: snapshot configuration generation.
-
-Snapshot configuration generation has been validated
-against the approved lock files.
-
-Snapshot updates require explicit maintainer approval,
-dependency compatibility analysis, transaction previews
-and post-migration validation.
-
-Automatic advancement to rolling repositories is not
-permitted under the intended standardized build policy.
-
-Integration into active setup and ISO build scripts
-remains pending.
-
-## Centralized Pacman Snapshot Configuration
-
-Both infrastructure repositories share an identical
-snapshot-manager.sh implementation.
-
-The catyos_generate_snapshot_pacman_config function
-generates the complete upstream Pacman configuration
-from the approved repository snapshot lock.
-
-Configuration generation preserves required package
-signature verification and restricts upstream
-repositories to the approved archive snapshot.
-
-Generated configuration compatibility and invalid
-snapshot rejection have been validated.
-
-Active setup script integration remains pending.
-
-## Package Builder Snapshot Integration
-
-The package builder setup script generates a dedicated
-Pacman configuration from the approved repository lock.
-
-Container configuration destination:
-/etc/catyos-pacman.conf
-
-Dependency installation explicitly references this
-configuration instead of the default rolling mirrors.
-
-The original system Pacman configuration is preserved.
-
-Static integration and Bash syntax validation completed.
-Runtime setup and fresh-container validation remain pending.
-
-Complete dependency inventory enforcement remains pending.
-
-## ISO Builder and Target Snapshot Integration
-
-The ISO builder setup script generates a dedicated
-Pacman configuration from the approved snapshot lock.
-
-The ISO configuration preparation script replaces
-upstream mirror references with approved archive URLs.
-
-The original profile configuration is preserved.
-
-The generated ISO build configuration retains:
-- Approved core repository snapshot.
-- Approved extra repository snapshot.
-- Existing CatyOS signed local package repository.
-- Existing GPG directory configuration.
-- Existing package signature policy.
-
-Generated repository configuration has been validated
-using pacman-conf.
-
-Full setup execution, dependency enforcement and
-fresh ISO generation remain pending.
-
-The build snapshot policy is separate from the
-eventual installed-system update policy.
-
-## Automated Build Dependency Enforcement
-
-Dependency inventory validation is integrated into:
-
-- catyos-packages/build.sh
-- catyos-packages/publish.sh
-- catyos-iso/build.sh
-
-Validation occurs after container lifecycle readiness.
-
-Each operation compares the complete installed package
-inventory against its approved dependency manifest.
-
-Unexpected dependency versions, missing packages and
-additional packages cause validation failure.
-
-Dependency drift does not trigger automatic upgrades.
-
-Positive baseline checks and simulated invalid
-manifest rejection tests have been completed.
-
-Full build execution and setup-time dependency
-enforcement remain pending.
-
-## Setup-Time Dependency Enforcement
-
-Existing builder environments must match the approved
-dependency inventory before dependency installation.
-
-Fresh builder environments install dependencies from
-the approved repository snapshot and undergo final
-dependency inventory validation.
-
-Container base image compatibility is checked for
-both existing and newly created environments.
-
-Dependency drift must not trigger automatic upgrades
-in existing environments.
-
-All five infrastructure entry points now include
-dependency inventory validation.
-
-Static integration and syntax validation completed.
-Runtime setup and fresh-clone validation remain pending.
-
-## Dependency Installation Reason Standardization
-
-Both builder environments maintain an additional
-config/installation-reasons.lock manifest.
-
-The manifest records whether each approved package
-was installed explicitly or as a dependency.
-
-Installation reason manifests are validated against
-the complete approved dependency inventories.
-
-This preserves package management semantics during
-future fresh-container initialization.
-
-The environment specification consists of:
-
-- container-image.lock
-- repository-snapshot.lock
-- dependencies.lock
-- installation-reasons.lock
-
-Installation reason capture does not modify existing
-container package state.
-
-Fresh-container reconstruction and installation reason
-restoration remain pending.
-
-## Deterministic Dependency Reconstruction Planning
-
-Both infrastructure repositories maintain an identical
-scripts/reconstruction-manager.sh implementation.
-
-The reconstruction manager generates:
-
-- Exact package-version installation targets.
-- Explicit package installation reason lists.
-- Transitive dependency installation reason lists.
-
-The manager rejects malformed manifests, duplicate
-packages, missing installation reasons and empty
-dependency inventories.
-
-Generated installation targets are verified against
-the original approved dependency manifests.
-
-Installation planning and malformed manifest rejection
-tests have been completed.
-
-Actual package transactions, repository availability
-validation and installation reason restoration remain
-pending.
-
-## Dependency Availability and Transaction Validation
-
-Approved dependency inventories are checked against
-the existing local Pacman synchronization databases.
-
-Exact package-version availability is validated for
-both builder environments.
-
-Pacman transaction previews validate resolution of
-the complete approved installation targets without
-performing package installation.
-
-Existing dependency inventories are verified again
-after transaction planning.
-
-These checks require no repository synchronization
-or package downloads.
-
-Fresh base-image transaction validation, snapshot
-database provenance verification and actual dependency
-reconstruction remain pending.
-
-## Reconstruction Transaction Safety
-
-The shared reconstruction manager provides repository
-inventory and transaction inventory validation.
-
-Package installation targets use approved package names.
-Exact versions are enforced through repository inventory
-validation and transaction comparison.
-
-Transactions containing missing packages, unexpected
-packages or incorrect versions are rejected.
-
-Offline transaction previews and simulated failure
-tests have been completed.
-
-Actual fresh-container installation, installation reason
-restoration and setup integration remain pending.
-
-## Controlled Dependency Reconstruction Executor
-
-The shared reconstruction manager implements a
-controlled dependency installation executor.
-
-The executor validates the pinned container image,
-approved Pacman configuration, dependency manifests,
-base-image package names, repository package versions
-and installation transaction inventory.
-
-Following installation, package installation reasons
-are restored and both dependency versions and
-installation reasons are verified.
-
-The executor requires an explicit fresh-initialization
-argument.
-
-Installation reason verification and simulated drift
-rejection have been tested against existing builders.
-
-The executor has not been integrated into setup.sh
-or executed against a fresh container.
-
-Fresh-container identity enforcement, transaction
-isolation and runtime validation remain pending.
-
-## Container Identity and Environment Fingerprinting
-
-Both infrastructure repositories maintain an identical
-scripts/initialization-manager.sh implementation.
-
-Container identity verification uses immutable Podman
-container IDs rather than container names alone.
-
-Environment fingerprints incorporate:
-
-- config/container-image.lock
-- config/repository-snapshot.lock
-- config/dependencies.lock
-- config/installation-reasons.lock
-
-Fingerprint generation is deterministic and independent
-of the repository filesystem location.
-
-Container identity rejection and manifest modification
-detection tests have been completed.
-
-The intended initialization lifecycle distinguishes
-incomplete and ready builder environments.
-
-Persistent initialization state, existing builder
-migration and build-time state enforcement remain
-pending.
-
-## Persistent Builder Initialization State
-
-Builder initialization metadata uses a single state
-record at:
-
-/var/lib/catyos-builder/initialization.state
-
-The record contains the immutable container identity,
-approved environment fingerprint and initialization
-status.
-
-State records are written using atomic replacement.
-
-The validator rejects missing, corrupted, incomplete
-or incompatible initialization records.
-
-Offline state record validation tests have passed.
-
-Existing builder migration, guarded state transitions,
-state writer runtime testing and build-time readiness
-enforcement remain pending.
-
-## Builder Readiness Enforcement
-
-The shared initialization manager provides environment
-verification and builder readiness validation.
-
-Environment verification checks container identity,
-pinned image compatibility, exact dependency versions
-and package installation reasons.
-
-Builder readiness additionally requires a valid
-initialization record with ready status and a matching
-environment fingerprint.
-
-Existing builders require explicit validated migration
-before readiness enforcement is activated.
-
-Runtime migration, fresh reconstruction integration
-and entry-point readiness enforcement remain pending.
-
-## Existing Builder Initialization Migration
-
-Existing package and ISO builder environments have
-been migrated into the persistent initialization
-state management system.
-
-Migration validates the pinned base image, immutable
-container identity, dependency inventory, installation
-reasons, environment fingerprint and essential builder
-functionality.
-
-Initialization records transition from incomplete
-to ready following successful environment validation.
-
-Migration does not reinstall packages, recreate
-containers or modify existing build artifacts.
-
-Both existing builders passed persistent readiness
-verification following migration.
-
-Fresh-container reconstruction integration and
-automatic entry-point readiness enforcement remain
-pending.
-
-## Mandatory Build Readiness Enforcement
-
-Package compilation, package publication and ISO
-generation require a valid builder initialization
-record and approved dependency environment.
-
-Readiness enforcement rejects incomplete builders,
-container identity mismatches, environment fingerprint
-changes and dependency drift.
-
-Fresh-container setup integration remains pending
-review of the current setup implementations.
-
-## Standardized Setup Initialization Lifecycle
-
-Both setup entry points integrate the shared builder
-initialization and dependency reconstruction managers.
-
-Legacy dependency installation lists and automatic
-Pacman upgrade branches have been removed.
-
-Existing builders require successful readiness
-verification before builder-specific configuration.
-
-Setup operations acquire the shared build operation
-lock to coordinate with package and ISO operations.
-
-Fresh initialization captures the container identity,
-records incomplete status, reconstructs approved
-dependencies and validates the resulting environment
-before recording ready status.
-
-Fresh container creation remains temporarily blocked
-until reconstruction transaction safeguards are complete.
-
-Static validation has passed. Runtime setup validation
-remains pending.
-
-## Reconstruction Authorization Safeguards
-
-Dependency reconstruction requires an immutable
-container identity and a matching incomplete
-initialization record.
-
-Ready builders are rejected before repository
-synchronization or dependency installation.
-
-The executor also checks root execution and the
-absence of an active Pacman database lock.
-
-Existing builder rejection tests have passed.
-
-Base-image version validation and fresh-container
-activation remain pending.
-
-## Base-Image Package Version Safeguards
-
-Dependency reconstruction validates installed
-base-image package versions against the approved
-dependency manifest before repository synchronization.
-
-Version comparisons use Arch Linux's native vercmp
-utility, including support for package epochs and
-package release versions.
-
-Unexpected packages and versions newer than the
-approved baseline are rejected.
-
-Native version comparison tests and static safeguard
-execution-order checks have passed.
-
-Fresh reconstruction runtime validation and final
-transaction safeguards remain pending.
-
-## Reconstruction Transaction Safeguards
-
-Dependency reconstruction uses a container-specific
-exclusive host lock to prevent concurrent cooperating
-reconstruction operations within the same workspace.
-
-Initialization authorization is revalidated after
-lock acquisition.
-
-Container identity, environment fingerprints and
-incomplete initialization records are revalidated
-before dependency installation and after reconstruction.
-
-Lock acquisition, contention rejection and lock
-reacquisition tests have passed.
-
-Existing package and ISO setup entry points have
-passed runtime validation.
-
-Fresh-container reconstruction remains pending
-activation and clean-environment testing.
-
-Host-side locking does not prevent unrelated manual
-Podman or Pacman operations.
-
-## Guarded Builder Initialization State Transitions
-
-Initialization state transitions are protected by
-an exclusive container-local file lock.
-
-Only the following transitions are permitted:
-
-- Missing record to incomplete.
-- Matching incomplete record to ready.
-
-Existing ready records cannot be overwritten through
-the normal initialization state writer.
-
-Invalid records, repeated initialization attempts,
-container identity mismatches and environment
-fingerprint mismatches are rejected.
-
-Ten isolated state transition tests have passed.
-
-Existing builder readiness remains unaffected.
-
-Fresh-container initialization activation and
-end-to-end reconstruction testing remain pending.
-
-## Fresh Builder Initialization Activation
-
-Both standard setup entry points support fresh builder
-initialization using the pinned container image,
-approved repository snapshot and dependency inventory.
-
-The initialization lifecycle includes:
-
-1. Host preflight and resource validation.
-2. Exclusive operation locking.
-3. Pinned container creation.
-4. Immutable container identity capture.
-5. Persistent incomplete initialization state.
-6. Approved snapshot configuration.
-7. Controlled dependency reconstruction.
-8. Builder-specific configuration.
-9. Final environment verification.
-10. Guarded promotion to ready state.
-
-Existing builders are reused only after readiness
-verification.
-
-Failed initialization does not trigger automatic
-container deletion or unrestricted dependency upgrades.
-
-The temporary fresh initialization restriction has
-been removed.
-
-Implementation and static integration validation are
-complete. Existing builder setup has previously
-passed runtime validation.
-
-Fresh-container end-to-end reconstruction and
-cross-distribution validation remain pending.
-
-## Published Repository Baseline Preservation
-
-Repository management data is maintained in a separate
-workspace-level .catyos-repository directory.
-
-The initial published repository generation is
-preserved before publication infrastructure changes.
-
-Baseline preservation uses the existing shared
-operation lock, SHA-256 content verification,
-symbolic link preservation and same-filesystem
-directory activation.
-
-Existing published repository copies remain unchanged.
-
-Candidate artifacts and published repository
-generations will be managed separately.
-
-Cryptographic signature revalidation, transactional
-publication and automated recovery remain pending.
-
-## Candidate Package Storage
-
-Candidate package artifacts are maintained separately
-from published repository generations under:
-
-.catyos-repository/candidates/
-
-Initial candidate artifacts are seeded from the
-preserved initial repository generation.
-
-Package archives are verified using SHA-256 before
-activation in candidate storage.
-
-Repository databases and package signatures are not
-copied into candidate storage.
-
-Existing published repositories remain unchanged.
-
-Build and publication entry point integration
-remains pending.
-
-## Candidate Storage Integration
-
-The package compilation entry point exports newly
-compiled artifacts into the dedicated candidate
-repository rather than the published repository.
-
-Package compilation no longer invalidates published
-repository databases or replaces signed packages.
-
-The publication entry point reads package artifacts
-from candidate storage.
-
-Existing shared operation locking, builder readiness
-enforcement and publication destinations are retained.
-
-Static integration validation and published repository
-consistency checks have passed.
-
-Candidate updates are not yet transactional across
-multiple packages. Published repository activation
-and automated recovery remain pending.
-
-## Repository Management Infrastructure
-
-The repository-manager.sh component centralizes
-workspace initialization and repository content
-verification.
-
-Repository workspace initialization is automatic
-and idempotent.
-
-Both package compilation and publication initialize
-repository management directories after acquiring
-the shared operation lock.
-
-Repository inventories record file sizes, SHA-256
-checksums and permitted symbolic link targets.
-
-Repository comparison detects content differences,
-missing entries and unexpected symbolic links.
-
-Offline workspace initialization, corruption
-detection and repository comparison tests have
-passed.
-
-Existing published repositories remain unchanged.
-
-Immutable generation creation, cryptographic
-validation and transactional activation remain
-pending.
-
-## Content-Addressed Repository Generations
-
-Repository generations are identified by SHA-256
-hashes of normalized repository inventories.
-
-Generation creation uses temporary staging,
-content verification and directory rename.
-
-Identical repository contents reuse an existing
-verified generation.
-
-Changed repository contents produce a new
-generation without replacing previous generations.
-
-Existing generations with unexpected content
-changes are rejected.
-
-Generation creation callers must hold the shared
-workspace operation lock.
-
-Offline generation creation, duplicate detection,
-previous generation preservation and corruption
-rejection tests have passed.
-
-The initial published repository is preserved
-as a content-addressed generation.
-
-Cryptographic package validation, generation
-activation and automated rollback remain pending.
-
-## Repository Integrity and Signature Validation
-
-The validate-repository.py component validates
-repository database metadata against registered
-CatyOS packages.
-
-Validation includes:
-
-- Exact registered package coverage.
-- Duplicate package detection.
-- Repository database symbolic links.
-- Package archive sizes.
-- SHA-256 package checksums.
-- Detached and embedded signature consistency.
-- Unexpected repository entry rejection.
-
-Cryptographic signatures are independently verified
-using the ISO builder's existing Pacman keyring.
-
-Offline negative tests cover corrupted packages,
-missing signatures, modified signatures and
-unexpected repository entries.
-
-Existing repository database and signature
-validation tests have passed.
-
-Mandatory publication integration, files database
-cross-validation and transactional repository
-activation remain pending.
-
-## Repository Transaction Journal
-
-Repository activation uses persistent transaction
-tracking within the workspace management directory.
-
-The current file records the committed repository
-generation identifier.
-
-The transaction.json journal records the previous
-and intended generation before activation.
-
-Journal writes use atomic file replacement and
-filesystem synchronization.
-
-Concurrent publication operations must hold the
-existing shared operation lock.
-
-The ISO build entry point rejects unfinished
-repository transactions.
-
-The initial published repository has been registered
-as the current generation.
-
-Repository activation, transaction commit,
-rollback and recovery implementation remain pending.
-
-## Transactional Repository Activation and Recovery
-
-The repository transaction manager supports
-generation verification, staged synchronization,
-transaction commit and interrupted publication recovery.
-
-Both active repository directories retain their
-existing filesystem identities.
-
-The shared operation lock inode is preserved
-throughout repository activation.
-
-Previous repository generations remain available
-for recovery.
-
-An interrupted transaction restores the previous
-generation unless the committed generation pointer
-has already advanced to the target generation.
-
-Successful activation and simulated interrupted
-publication recovery have passed offline testing.
-
-Production publication integration and additional
-failure-mode validation remain pending.
-
-## Transactional Publication Integration
-
-The standard publish.sh entry point integrates
-repository integrity validation, content-addressed
-generation creation and transaction activation.
-
-Legacy destructive repository synchronization
-has been replaced with generation-based publication.
-
-Unfinished transactions are recovered before new
-publication operations proceed.
-
-Existing repositories are preserved as generations
-before replacement.
-
-First publication supports an initially empty
-repository workspace.
-
-The standard developer Quick Start remains unchanged.
-
-Static publication integration validation has
-passed.
-
-Production publication runtime testing and extended
-failure-mode validation remain pending.
-
-## Committed Repository Generation Enforcement
-
-ISO generation requires both published repository
-copies to match the committed content-addressed
-generation.
-
-Matching active repositories alone are insufficient
-to establish repository integrity.
-
-Offline transaction tests cover:
-
-- Failed first publication recovery.
-- Successful first publication.
-- Interrupted repository activation.
-- Commit-boundary interruption recovery.
-- Identical active repository corruption.
-- Corrupted target generation rejection.
-- Shared operation lock inode preservation.
-
-Production repository state and database integrity
-have been validated without rebuilding packages
-or generating a new ISO.
-
-Actual publication runtime testing and complete
-cross-host validation remain pending.
-
-## Standardized Build Cache Infrastructure
-
-CatyOS maintains workspace-level cache directories
-under .catyos-cache outside both source repositories.
-
-The shared cache-manager.sh component provides:
-
-- Automatic cache directory initialization.
-- Cache category resolution.
-- Directory ownership and writability validation.
-- Unexpected symbolic link rejection.
-- Existing cache content preservation.
-- Cache storage usage reporting.
-
-Package builder and ISO builder Pacman caches are
-maintained as separate cache categories.
-
-Both setup entry points initialize the cache
-workspace under the shared operation lock.
-
-Seven isolated cache management tests have passed.
-
-Existing container caches remain unchanged.
-
-Persistent cache transfer, source caching and ISO
-cache integration remain pending.
-
-## Persistent Pacman Package Cache Export
-
-The shared cache manager supports controlled export
-of completed Pacman package archives and detached
-signature files from existing builder containers.
-
-Package builder and ISO builder caches are stored
-in separate workspace-level directories.
-
-Cache export rejects invalid archive entries,
-symbolic link destinations and conflicting files
-with identical names but different SHA-256 hashes.
-
-Existing cached archives are preserved.
-
-The cache infrastructure does not transfer
-Pacman keyrings, credentials, repository databases
-or partial downloads.
-
-Explicit cache transfer avoids recreating existing
-containers or changing their bind mounts.
-
-Cache import, compatibility validation and automatic
-lifecycle integration remain pending.
-
-## Persistent Pacman Cache Restoration
-
-The initial cache export preserved 1085 package
-archives and their accompanying signature files,
-occupying approximately 2.3 GB of host storage.
-
-Cache import transfers completed archives into
-the builder's Pacman cache directory.
-
-Identical existing archives are reused.
-Conflicting archive contents are rejected.
-
-Fresh builder initialization attempts cache
-restoration before dependency reconstruction.
-
-Cache restoration failure falls back to normal
-dependency reconstruction.
-
-Package signature verification and approved
-dependency inventory enforcement remain mandatory.
-
-Cache reuse does not establish package authenticity
-or compatibility by itself.
-
-Fresh-container import testing and automatic cache
-export lifecycle integration remain pending.
-
-## Persistent Upstream Source Caching
-
-Custom package compilation uses makepkg's native
-SRCDEST configuration for persistent source caching.
-
-Source caches are isolated by registered package name.
-
-The persistent container-side source cache resides at:
-
-/home/builder/.cache/catyos/sources/
-
-Source archives remain available independently of
-temporary package compilation directories.
-
-Existing source checksum verification through
-makepkg --verifysource remains mandatory.
-
-Deterministic CatyOS source generation and local
-package sources retain their existing validation.
-
-Host-side source cache persistence, compatibility
-testing and runtime cache reuse validation remain
-pending.
-
-## Host-Side Source Cache Persistence
-
-Persistent upstream source archives can be exported
-from the package builder into the workspace-level
-.catyos-cache/sources directory.
-
-The source-cache-manager.py component provides:
-
-- Package-specific source cache isolation.
-- SHA-256 transfer verification.
-- Duplicate archive reuse.
-- Conflicting archive rejection.
-- Symbolic link rejection for supported archives.
-- Staged individual archive activation.
-
-Source archive synchronization does not replace
-makepkg source checksum verification.
-
-Existing source archives are not overwritten
-when conflicting content is detected.
-
-Automatic source cache import and export integration
-remain pending.
-
-VCS source repositories and partial downloads are
-outside the current archive synchronization policy.
-
-## Automatic Source Cache Synchronization
-
-Package compilation integrates automatic host-side
-source cache restoration and preservation.
-
-The source-cache-runtime.sh component transfers
-supported source archives between the host workspace
-and the persistent package builder cache.
-
-Existing source archives are preserved and conflicting
-contents are rejected.
-
-Source cache restoration occurs before compilation.
-
-Source cache preservation occurs after successful
-compilation and before candidate artifact export.
-
-Cache synchronization failures generate warnings
-without disabling normal source retrieval.
-
-Mandatory makepkg source verification remains
-unchanged.
-
-Populated-cache runtime tests, upstream download
-avoidance measurements and fresh-builder validation
-remain pending.
-
-## Automatic Pacman Cache Lifecycle
-
-Fresh builder initialization restores available
-persistent Pacman archives before dependency
-reconstruction.
-
-After successful initialization and readiness
-verification, downloaded package archives are
-exported into persistent host cache storage.
-
-Existing builder setup avoids unnecessary full
-cache transfers.
-
-Cache export pipelines propagate archive generation
-failures.
-
-Cache preservation failures do not invalidate an
-otherwise verified builder.
-
-Compiler caching is deferred until compilation
-performance measurements justify its introduction.
-
-No additional compiler cache dependencies have
-been introduced.
-
-ISO build cache integration and fresh-container
-runtime validation remain pending.
-
-## ISO Build Cache Integration
-
-The ISO build entry point integrates automatic
-Pacman cache preservation after successful builds.
-
-Downloaded operating system package archives are
-preserved within the workspace-level persistent
-ISO builder cache.
-
-Existing builder readiness checks, committed
-repository verification and shared operation
-locking remain mandatory.
-
-Cache preservation failures generate warnings
-without removing successfully generated ISO
-artifacts.
-
-No additional container mounts or compiler
-cache dependencies have been introduced.
-
-ArchISO effective cache configuration, incremental
-cache optimization and complete ISO runtime
-validation remain pending.
-
-## Cache Inventory and Compatibility Management
-
-The shared cache-inventory.py component generates
-deterministically ordered package cache inventories.
-
-Each inventory entry records:
-
-- Package or signature filename.
-- File size.
-- SHA-256 checksum.
-
-Inventory comparison classifies archives as missing,
-identical or conflicting.
-
-Partial downloads are excluded and unexpected
-archive symbolic links are rejected.
-
-Persistent cache inventories are maintained under:
-
-.catyos-cache/metadata/
-
-Repository snapshot changes do not automatically
-invalidate all previously downloaded packages.
-
-Compatible archives remain reusable subject to
-Pacman repository metadata and signature validation.
-
-Existing package versions are retained until an
-explicit cache cleanup operation is authorized.
-
-Incremental archive transfer integration and
-end-to-end cache validation remain pending.
-
-## Incremental Pacman Cache Synchronization
-
-The shared cache-incremental.sh component compares
-host and container package cache inventories.
-
-Identical archives are not transferred again.
-
-Missing archives are transferred and checked against
-the source inventory using SHA-256 and file sizes.
-
-Conflicting archive contents are rejected before
-transfer.
-
-Existing cache files are never overwritten.
-
-Automatic fresh-builder cache preservation and
-post-ISO-build cache preservation use incremental
-export.
-
-The original full cache export remains available
-for manual maintenance.
-
-Incremental synchronization reduces archive transfer
-and temporary storage requirements, but still
-requires reading existing archives for comparison.
-
-Populated incremental transfer, interrupted transfer
-recovery and fresh-builder validation remain pending.
-
-## Stage 7: Build Cache Management
-
-The standardized CatyOS build infrastructure provides
-persistent workspace-level build caches.
-
-Implemented capabilities include:
-
-- Standardized cache directory management.
-- Persistent Pacman package archives.
-- Controlled package cache import and export.
-- Automatic fresh-builder cache restoration.
-- Automatic cache preservation.
-- Package-specific upstream source caching.
-- Host-side source archive persistence.
-- Automatic source cache synchronization.
-- Incremental Pacman cache export.
-- SHA-256 cache inventory comparison.
-- Cache conflict detection.
-
-The initial cache export preserved approximately
-2.3 GB of downloaded package archives and signatures.
-
-Static integration, existing builder readiness,
-repository consistency and incremental cache
-synchronization have been checked.
-
-Compiler caching is deliberately deferred.
-
-Fresh-container restoration, populated source cache
-reuse and complete build-time bandwidth measurements
-remain pending.
-
-The standard developer Quick Start remains unchanged.
-
-## Isolated ISO Build Session Infrastructure
-
-The ISO lifecycle audit confirmed that the previous
-8 GB working directory contains ArchISO run-once
-completion markers.
-
-Reusing this directory can cause subsequent builds
-to skip previously completed operations.
-
-CatyOS introduces an isolated ISO session manager.
-
-Each session receives:
-
-- A unique UTC timestamp-based identifier.
-- An independent output directory.
-- A dedicated lifecycle state record.
-- A fresh working directory allocated by ArchISO.
-
-Session directories reside under build/sessions/.
-
-Actual session creation occurs inside the rootful
-ISO builder to preserve existing ownership policy.
-
-The legacy work directory, existing ISO artifacts,
-persistent package caches and builder containers
-remain unchanged.
-
-Session creation and isolation tests have passed.
-
-Integration with actual ISO compilation, lifecycle
-state transitions and interrupted-build recovery
-remain pending.
-
-## ISO Build Session Lifecycle Management
-
-CatyOS implements guarded ISO build lifecycle states:
-
-CREATED
-PREPARING
-BUILDING
-VALIDATING
-COMPLETED
-FAILED
-INTERRUPTED
-
-Lifecycle transitions are serialized using a
-session-specific state lock.
-
-State records are updated through staged atomic
-file replacement.
-
-Invalid transitions and invalid state records
-are rejected.
-
-Completed, failed and interrupted sessions are
-terminal and cannot be restarted.
-
-Session inventory reporting distinguishes completed,
-unsuccessful, unfinished and invalid sessions.
-
-Unfinished sessions are not automatically classified
-as interrupted without additional activity checks.
-
-Offline lifecycle transition tests have passed.
-
-Automatic build integration, verified stale-session
-classification and interrupted-build recovery
-remain pending.
-
-## Interrupted ISO Build Recovery
-
-CatyOS implements guarded classification of
-abandoned ISO build sessions.
-
-Recovery preserves all previous session files,
-diagnostic information and terminal session states.
-
-Interrupted sessions are not resumed automatically.
-
-Future ISO builds allocate fresh session directories
-while retaining persistent package caches.
-
-A container-side lifecycle lock complements the
-existing host workspace operation lock and
-session-specific state locks.
-
-Offline recovery and lifecycle lock contention
-tests have passed.
-
-Automatic recovery activation remains pending
-until the actual ISO build lifecycle acquires
-the required locks and verifies process ownership.
-
-No legacy working directories or existing ISO
-artifacts have been deleted.
-
-## ISO Artifact Naming and Collision Prevention
-
-Development ISO artifacts retain the existing
-CatyOS date-based version and architecture.
-
-A unique build session identifier is appended
-during local artifact publication.
-
-The ISO artifact manager provides:
-
-- Standardized development artifact naming.
-- Single-artifact discovery.
-- Unexpected filename rejection.
-- Empty artifact rejection.
-- Lifecycle state enforcement.
-- Atomic no-overwrite local publication.
-
-Hard-link publication avoids duplicating ISO data
-when session and output directories reside on
-the same filesystem.
-
-Published ISO contents must remain immutable.
-
-Existing ISO artifacts remain unchanged.
-
-Synthetic artifact management tests have passed.
-
-Actual ISO format validation, checksum generation,
-publication recovery and complete lifecycle
-integration remain pending.
-
-## ISO Artifact Integrity and Structural Validation
-
-CatyOS implements ISO structural validation using
-the existing ArchISO xorriso dependency.
-
-Validation checks include:
-
-- Regular, nonempty ISO artifact.
-- CatyOS ISO volume identifier.
-- BIOS and UEFI El Torito boot metadata.
-- Required Linux kernel.
-- Required initramfs image.
-- Required SquashFS live filesystem.
-
-The artifact manager also provides SHA-256 checksum
-generation and verification with no-overwrite
-protection.
-
-Structural validation has been tested against the
-existing December 1 CatyOS ISO.
-
-Invalid, empty and symbolic-link artifact tests
-have passed.
-
-Structural validation does not establish actual
-hardware boot compatibility.
-
-Mandatory validation before publication and
-complete build lifecycle integration remain pending.
-
-Existing ISO artifacts remain unchanged.
-
-## Integrated ISO Build Lifecycle
-
-The internal ISO build entry point integrates
-isolated build sessions and controlled lifecycle
-state transitions.
-
-Each build uses an independent working directory,
-temporary output directory, Pacman configuration
-and diagnostic log.
-
-The legacy work directory is no longer used for
-new ISO compilation.
-
-The lifecycle includes:
-
-- Exclusive container lifecycle locking.
-- Abandoned session classification.
-- Unique session creation.
-- Session-specific configuration generation.
-- Isolated ArchISO execution.
-- ISO structural validation.
-- Collision-safe artifact publication.
-- SHA-256 checksum generation.
-- Terminal lifecycle state recording.
-
-Existing repository safeguards and persistent
-cache integration remain in the outer build
-entry point.
-
-The standard developer Quick Start is unchanged.
-
-Static integration is implemented.
-
-Publication boundary recovery, failure injection,
-signal handling and actual ISO compilation
-validation remain pending.
-
-## Transactional ISO Artifact Publication
-
-ISO publication uses persistent session-specific
-publication records.
-
-A pending publication journal is created before
-the ISO and its SHA-256 checksum are exposed in
-the final output directory.
-
-Both files are published without overwriting
-existing artifacts.
-
-Publication is committed only after checksum
-verification succeeds.
-
-Recovery checks publication records before
-classifying abandoned build sessions.
-
-Incomplete or conflicting publications are
-rejected and preserved for manual inspection.
-
-Filesystem synchronization improves publication
-durability.
-
-Synthetic publication and commit-boundary
-recovery tests have passed.
-
-Actual ISO compilation, process interruption
-testing and physical boot validation remain
-pending.
-
-## Build Manifests and Provenance
-
-New CatyOS development ISO artifacts include:
-
-- ISO image.
-- SHA-256 checksum.
-- JSON build provenance manifest.
-
-The manifest records artifact integrity information,
-source Git revisions and working-tree status,
-container image locks, dependency lock checksums,
-repository snapshot and committed package generation.
-
-The recorded provenance represents post-build
-workspace observations.
-
-The standard developer Quick Start remains unchanged.
-
-Complete runtime, fresh-clone and cross-host
-validation remain pending.
-
-## Build Infrastructure Standardization Milestone
-
-The CatyOS build infrastructure implementation
-addresses deterministic package sources, pinned
-container environments, approved dependency
-baselines, transactional repository publication,
-persistent caches, isolated ISO build sessions,
-artifact validation and build provenance.
-
-The build entry point explicitly identifies the
-artifact generated by its current build session.
-
-The original developer Quick Start is preserved.
-
-No manual intermediate configuration is intended
-for supported fresh-clone environments.
-
-Full runtime validation and Fedora/Kubuntu
-cross-host acceptance testing remain pending.
-
-Public release readiness is not yet established.
-
-## Desktop and Boot Refinements
-
-The GRUB theme uses relative component positioning
-and graphics resolution fallbacks.
-
-The KDE application launcher uses the official
-CatyOS favicon artwork through the desktop-defaults
-package.
-
-The default wallpaper and ten additional wallpapers
-are synchronized with the canonical artworks repository.
-
-Fastfetch configuration and physical desktop
-validation remain pending.
-
-## Fastfetch and Wallpaper Refinements
-
-Fastfetch retains its existing system information
-modules and uses a CatyOS paw text logo instead
-of the upstream Arch Linux logo.
-
-The CatyOS global theme provides the native default
-wallpaper configuration.
-
-All ten additional wallpapers match their canonical
-artwork sources.
-
-The legacy wallpaper autostart remains disabled
-to avoid unnecessary wallpaper overrides.
-
-Physical desktop and terminal validation remain
-pending.
-
-## Cross-host Build Lock Management
-
-The CatyOS build infrastructure uses exclusive
-repository locks to prevent concurrent modifications.
-
-Cross-host testing on Kubuntu exposed a lock
-inheritance issue involving persistent Podman
-monitoring processes.
-
-Repository lock acquisition now uses a bounded
-timeout instead of indefinite waiting.
-
-The default timeout is 120 seconds and can be
-configured through CATYOS_LOCK_TIMEOUT.
-
-Persistent container processes must not inherit
-the host repository lock descriptor.
-
-Container descriptor isolation and initialization
-recovery integration remain under development.
-
-### Cross-host Lock Regression Test Results
-
-The repository lock inheritance correction was
-implemented in both package and ISO setup scripts
-and their shared container lifecycle manager.
-
-The following tests passed on the Fedora host:
-
-- Exclusive repository lock acquisition.
-- Concurrent lock acquisition rejection.
-- Child process descriptor isolation.
-- Actual rootless Podman container creation.
-- Actual rootless Podman container restart.
-- Repository lock release while the container remains running.
-
-The temporary test container was removed without
-modifying the existing CatyOS builder containers.
-
-Rootful Podman regression testing and Kubuntu
-end-to-end acceptance testing remain pending.
-
-## Interrupted Builder Initialization Recovery
-
-Existing builder containers are classified using their
-initialization records, complete container identities
-and approved environment fingerprints.
-
-A valid incomplete initialization can resume through
-the original dependency reconstruction workflow.
-
-Recovery preserves existing containers and caches.
-
-Missing, malformed or incompatible initialization
-records are rejected with specific diagnostics.
-
-Recovery requires an idle builder and the absence
-of an active Pacman transaction lock.
-
-The existing incomplete record is preserved during
-recovery and is never automatically promoted to ready.
-
-Successful completion still requires full dependency,
-environment and container identity verification.
-
-Synthetic initialization classification tests passed.
-
-Actual interrupted initialization recovery and
-cross-host acceptance testing remain pending.
-
-### Existing Fedora Builder Regression Validation
-
-Both package and ISO setup entry points passed
-integrated regression testing on Fedora.
-
-Existing builder containers were reused and
-their initialization records and approved
-dependency environments were validated.
-
-The shared repository lock was successfully
-released after each setup operation.
-
-The lock inheritance correction preserves
-normal existing-builder operation.
-
-Full interrupted dependency reconstruction and
-fresh Kubuntu acceptance testing remain pending.
-
-### Build Lock Timeout and Recovery Safeguards
-
-Repository lock acquisition uses a configurable
-timeout to prevent indefinite waiting.
-
-Existing ready builders must pass container identity,
-environment fingerprint and dependency verification.
-
-Interrupted initialization can resume only when its
-incomplete record matches the approved environment.
-
-Missing, malformed and incompatible records remain
-rejected.
-
-Active Pacman transactions prevent reconstruction.
-
-The implementation preserves existing containers,
-persistent caches and published package artifacts.
-
-Bounded lock waiting and existing builder readiness
-validation passed on Fedora.
-
-Actual interrupted dependency reconstruction and
-Kubuntu end-to-end acceptance testing remain pending.
-
-## CatyOS Graphical Live Boot
-
-Normal boot parameters:
-
-    copytoram=n quiet splash
-
-Normal live boot operates directly from the boot
-medium instead of copying the complete compressed
-filesystem into RAM.
-
-The boot medium must remain connected throughout
-the live session.
-
-Plymouth provides native graphical startup using
-early kernel mode setting.
-
-The existing ArchISO initramfs architecture and
-compression configuration are preserved.
-
-Normal boot configuration is consistent across:
-
-- UEFI GRUB
-- GRUB loopback
-- Legacy BIOS Syslinux
-
-Safe Graphics retains nomodeset and disables
-Plymouth for graphics troubleshooting.
-
-Existing accessibility, PXE, Windows Boot Manager,
-memory testing and firmware options are preserved.
-
-The standard Plymouth spinner theme is used
-temporarily pending original CatyOS branding.
-
-Physical boot validation remains pending.
-
-### Plymouth Theme Integration
-
-CatyOS reuses the native Plymouth spinner animation
-with an original CatyOS watermark.
-
-The original artwork and optimized boot watermark
-are maintained in catyos-artworks/desktop/plymouth.
-
-Fedora desktop preview testing identified a graphics
-renderer limitation involving DRM device discovery.
-
-The Fedora default Plymouth theme was restored.
-
-Actual graphical rendering, watermark installation
-order and initramfs inclusion require validation
-during the final ISO build and physical USB boot.
-
-## Live Environment Service Optimization
-
-Cloud-init is disabled for normal desktop live
-sessions through its native disable configuration.
-
-The SSH server is no longer enabled automatically.
-OpenSSH remains available for optional manual use.
-
-NetworkManager, Bluetooth, ModemManager, time
-synchronization, accessibility and hardware-specific
-virtualization services are retained.
-
-Package-owned Plymouth assets must not be overwritten
-without accounting for ArchISO installation order.
-
-A dedicated CatyOS theme integration is planned
-to preserve upstream package integrity.
-
-Physical boot and offline operation validation
-remain pending.
-
-## Build Terminal Experience
-
-The CatyOS ISO build entry point supports:
-
-    ./build.sh
-    ./build.sh --verbose
-    ./build.sh --quiet
-    ./build.sh --help
-
-Default mode displays structured build stages.
-
-Verbose mode displays complete technical output.
-
-Quiet mode displays recognized warnings, errors
-and the final execution summary.
-
-Persistent host diagnostic logs are stored under:
-
-    ../.catyos-logs/iso/
-
-Native ArchISO session logs remain available under:
-
-    build/sessions/<session-id>/build.log
-
-The build summary reports execution duration,
-warning matches, exit status and artifact location.
-
-Terminal filtering does not modify the authoritative
-technical logs.
-
-Existing repository protection, dependency checks,
-session lifecycle management and transactional
-artifact publication are retained.
-
-Successful completed sessions no longer display
-unnecessary publication recovery warnings.
-
-Integrated build and interruption testing remain
-pending.
-
-## Builder Snapshot Integrity
-
-Legacy builder containers created before the
-December 2, 2026 infrastructure changes may lack
-the approved snapshot configuration.
-
-Builder environment verification now compares
-/etc/catyos-pacman.conf against the deterministic
-configuration generated from repository-snapshot.lock.
-
-Missing, invalid or mismatched configurations
-cause readiness verification to fail.
-
-Existing Fedora builder configurations were restored
-without recreating containers, changing installed
-dependencies or modifying initialization records.
-
-
-## Final Live Boot Theme Integration
-
-CatyOS uses a dedicated Plymouth theme located at:
-
-    /usr/share/plymouth/themes/catyos/
-
-The live theme combines native Arch Plymouth
-animation assets with original CatyOS artwork.
-
-Upstream package-owned spinner files are preserved.
-
-The CatyOS theme is selected through plymouthd.conf.
-
-Physical graphical boot and initramfs inclusion
-remain subject to final validation.
-
-## FHS and XDG Compliance
-
-CatyOS public commands are located under /usr/bin.
-Internal live desktop helpers reside in /usr/lib/catyos.
-
-Wallpaper initialization uses XDG_STATE_HOME.
-Live welcome session markers use XDG_RUNTIME_DIR.
-
-Upstream ArchISO helper locations are preserved.
-Existing autostart policies remain unchanged.
-
-Integrated runtime validation is deferred.
-
-## Issue 04 - Hardware and Firmware Coverage
-
-CatyOS adopts maximum official firmware coverage
-for supported x86-64 hardware.
-
-All optional firmware groups associated with the
-Arch Linux linux-firmware meta-package are included.
-
-Additional ALSA firmware and UCM configurations
-provide broader audio hardware support.
-
-Intel and AMD microcode and SOF firmware are retained.
-
-The existing portable initramfs configuration,
-native kernel drivers and automatic udev hardware
-detection remain unchanged.
-
-No third-party firmware, forced kernel modules
-or custom hardware detection services are introduced.
-
-Package availability is checked against the
-approved 2026/11/29 repository snapshot.
-
-Physical hardware validation and final ISO size
-measurement remain pending.
-
-## Issue 05 - Graphics Compatibility and Recovery
-
-CatyOS retains a universal graphics foundation using
-native Linux kernel drivers, official firmware, Mesa,
-KDE Wayland and XWayland.
-
-Hardware-specific Vulkan packages, video acceleration
-packages and NVIDIA vendor drivers will be managed
-through the planned Hardware Assistant in Help Center
-(GitHub Issue #11).
-
-No global GPU blacklisting or forced driver selection
-is introduced.
-
-A non-graphical troubleshooting console is available
-as a boot menu entry in UEFI, BIOS and loopback modes.
-
-Calamares uses its mkinitcpio-compatible initcpiocfg
-and initcpio modules instead of unavailable alternative
-initramfs modules.
-
-Physical GPU compatibility, console authentication,
-installed-system initramfs configuration and full
-installation testing remain pending.
-
-## Issue 06 - Networking and Connectivity
-
-NetworkManager is the primary network manager.
-
-Competing ArchISO systemd-networkd activation
-and interface configurations are removed.
-
-DNS resolution uses systemd-resolved.
-The default wireless backend is wpa_supplicant.
-
-Bluetooth, mobile broadband, USB tethering and
-KDE Connect support are retained.
-
-Nftables and PolicyKit support connection sharing
-and authorized desktop network management.
-
-Upstream cryptographic defaults are preserved.
-The builder demonstrates support for ML-KEM and
-hybrid post-quantum key exchange algorithms.
-
-No custom cryptographic implementation or global
-RSA restrictions are introduced.
-
-Physical connectivity, suspend/resume recovery,
-hotspot functionality and negotiated cryptographic
-security require final integrated testing.
-
-## Issue 08 - First-Boot and Installed-System Experience
-
-CatyOS preserves the existing global desktop theme,
-wallpaper configuration and launcher branding.
-
-A dedicated Calamares target cleanup stage removes
-identified live-only desktop and system configuration.
-
-Live SDDM automatic login configuration is removed
-before installed-system account configuration.
-
-NetworkManager, systemd-resolved and SDDM are
-explicitly enabled for the installed system.
-
-Live ArchISO initramfs overrides are removed before
-installed-system initramfs generation.
-
-The unused sample package-management stage is removed
-to support offline-first installation.
-
-No additional packages, background services or
-standalone initialization scripts are introduced.
-
-Persistent keyring initialization, live account removal,
-root authentication and encrypted storage compatibility
-require further validation before public release.
-
-## Issue 09 - Authentication and Account Security
-
-CatyOS uses native Linux PAM, SDDM, shadow,
-sudo and PolicyKit authentication infrastructure.
-
-Installed user creation requires a password
-of at least 15 characters.
-
-The live username is reserved.
-Installed root password authentication is disabled
-by the Calamares user configuration.
-
-Administrator privileges use the wheel group
-and password-authenticated sudo.
-
-Automatic login and passwordless-login group
-membership are not enabled during installation.
-
-The official CatyOS Singularity SDDM theme
-is selected as the default login interface.
-
-Upstream fingerprint enrollment support is included.
-Global PAM authentication policies remain unchanged.
-
-Custom PIN authentication and direct fingerprint
-login through SDDM are deferred.
-
-Live account removal, effective privilege policy,
-root password locking, fingerprint behaviour and
-login theme compatibility require final verification.
-
-### Mandatory Installed-System Security Verification
-
-The final Calamares security stage verifies:
-
-- Root password is locked.
-- The temporary live account is absent.
-- The temporary live shadow entry is absent.
-- Sudo configuration passes syntax validation.
-- Live SDDM autologin configuration is absent.
-
-Failed mandatory checks abort the installation.
-
-Effective administrator permissions and password
-authentication require runtime testing.
-
-## Issue 10 - Default Applications
-
-CatyOS provides a curated selection of essential
-desktop applications.
-
-Firefox, Dolphin, Konsole and Ark are retained.
-
-Gwenview, Okular, KCalc and Haruna provide image,
-document, calculator and multimedia functionality.
-
-CatyOS Notepad is included as a native application.
-Kate remains available until Notepad passes
-file-handling and reliability validation.
-
-Flatpak support is included for optional desktop
-application distribution.
-
-No Flatpak application runtimes are preinstalled.
-Flathub configuration is optional.
-
-Native system packages remain managed by Pacman.
-
-CatRunner integration remains pending its licensing
-and package build requirements.
+Use a Linux development host with Git, Podman and the prerequisites described
+in the source repositories. Keep the ISO and package repositories alongside
+one another in a workspace of your choice.
+
+    mkdir -p catyos-workspace
+    cd catyos-workspace
+    git clone https://github.com/CatyOS/catyos-packages.git
+    git clone https://github.com/CatyOS/catyos-iso.git
+    git clone https://github.com/CatyOS/catyos-mirrorlist.git
+
+    (cd catyos-packages && ./setup.sh)
+    (cd catyos-iso && ./setup.sh)
+
+Example selective package build:
+
+    (cd catyos-packages && ./build.sh catyos-updater)
+
+ISO generation, once an appropriate validated repository is available:
+
+    (cd catyos-iso && ./build.sh)
+
+These commands illustrate the build entry points. They do not grant access to
+production publication infrastructure. Contributors should follow the
+repository-specific setup and contribution requirements for local testing.
+
+17. ENGINEERING PRINCIPLES AND VALIDATION
+=========================================
+
+- Prefer native Linux infrastructure for security-critical functionality.
+- Keep custom applications, system integration and artwork independently
+  maintainable.
+- Validate source integrity, dependency declarations and package ownership.
+- Keep build environments controlled and publication transactional.
+- Preserve existing compatible caches and avoid unnecessary rebuilding.
+- Use signed packages and separate testing from stable distribution.
+- Test live boot, application behavior, networking, graphics and audio in
+  actual target environments.
+- Test Calamares using disposable virtual disks before physical installation.
+- Verify installed account policy, keyring, repository configuration, sudo,
+  service activation, native updates and Flatpak behavior.
+- Treat compilation, source inspection and container tests as distinct from
+  successful live and installed-system runtime validation.
+- Keep credentials, private signing material and developer-specific runtime
+  records outside public source documentation.
+
+This handbook describes architecture and intended behavior, not a certification
+of release readiness. Consult the source code, release documentation and
+current validation results for the status of a particular CatyOS build.

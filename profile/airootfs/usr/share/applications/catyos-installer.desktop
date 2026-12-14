@@ -4,6 +4,7 @@ Type=Application
 Name=Install CatyOS
 GenericName=System Installer
 Comment=Install CatyOS on your computer
+TryExec=/usr/bin/catyos-installer
 Exec=/usr/bin/catyos-installer
 Icon=system-software-install
 Terminal=false

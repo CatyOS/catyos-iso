@@ -4,7 +4,7 @@ set -eu
 
 # Run only in the CatyOS live session.
 [ "$(id -un)" = "live" ] || exit 0
-[ -d /run/archiso/bootmnt ] || exit 0
+mountpoint -q /run/archiso/bootmnt || exit 0
 
 DESKTOP_DIR="$(xdg-user-dir DESKTOP 2>/dev/null || true)"
 
@@ -21,3 +21,6 @@ if [ ! -e "$DEST" ]; then
         /usr/share/applications/catyos-installer.desktop \
         "$DEST"
 fi
+
+# Ensure KDE can execute the trusted installer shortcut.
+chmod 755 "$DEST"

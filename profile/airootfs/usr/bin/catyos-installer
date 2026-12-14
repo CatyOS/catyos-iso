@@ -1,2 +1,50 @@
-#!/bin/bash
-exec pkexec calamares -d
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+# Installation is available only in the live environment.
+if ! /usr/bin/mountpoint -q /run/archiso/bootmnt; then
+    echo "CatyOS Installer is available only in the live session." >&2
+    exit 1
+fi
+
+LOG="${XDG_RUNTIME_DIR:-/tmp}/catyos-installer.log"
+
+umask 077
+
+show_error() {
+    echo "$1" >&2
+
+    /usr/bin/notify-send \
+        --urgency=critical \
+        --app-name="CatyOS Installer" \
+        "Unable to launch installer" \
+        "$1" || true
+}
+
+if [[ -z "${DISPLAY:-}" ]]; then
+    show_error "XWayland display is unavailable."
+    exit 1
+fi
+
+AUTH="${XAUTHORITY:-$HOME/.Xauthority}"
+
+if [[ ! -r "$AUTH" ]]; then
+    show_error "Display authentication is unavailable."
+    exit 1
+fi
+
+if ! /usr/bin/sudo -n /usr/bin/true; then
+    show_error "Live installer authorization is unavailable."
+    exit 1
+fi
+
+if ! /usr/bin/sudo -n /usr/bin/env \
+    DISPLAY="$DISPLAY" \
+    XAUTHORITY="$AUTH" \
+    QT_QPA_PLATFORM=xcb \
+    /usr/bin/calamares -d >"$LOG" 2>&1
+then
+    show_error "Installer failed. Diagnostic log: $LOG"
+    exit 1
+fi

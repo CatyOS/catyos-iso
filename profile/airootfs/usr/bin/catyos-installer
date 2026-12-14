@@ -22,6 +22,11 @@ show_error() {
         "$1" || true
 }
 
+if [[ ! -r /run/archiso/bootmnt/arch/x86_64/airootfs.sfs ]]; then
+    show_error "CatyOS installation image is unavailable."
+    exit 1
+fi
+
 if [[ -z "${DISPLAY:-}" ]]; then
     show_error "XWayland display is unavailable."
     exit 1

@@ -617,3 +617,151 @@ Use ./build.sh --verbose for build diagnostics. Shared logs are stored in
 .catyos-logs/ relative to the workspace. Report the host OS, Podman version,
 architecture, failing stage and sanitized diagnostic output. Review logs for
 credentials, tokens, private keys and personal information before sharing.
+
+
+## Portable Live USB Architecture
+
+CatyOS provides two distinct live boot modes through its
+GRUB boot menu:
+
+- Standard Live Mode: a temporary desktop environment with
+  a RAM-backed writable filesystem.
+- Persistent USB Mode: a portable desktop environment
+  with a dedicated writable storage partition.
+
+The persistent environment uses the native ArchISO
+copy-on-write mechanism and Linux OverlayFS rather than
+a separate persistence engine.
+
+### Storage Architecture
+
+The portable system consists of three components:
+
+- A read-only SquashFS system image compressed using XZ.
+- An EFI partition containing the UEFI boot components.
+- A dedicated ext4 partition for persistent writable data.
+
+The persistent partition uses the CATYOS_PERSIST
+filesystem label. Writable filesystem changes are isolated
+between ISO builds using separate overlay directories.
+
+The system image remains on the USB rather than being
+copied entirely into RAM.
+
+Persistent storage is intended to retain:
+
+- Personal files and downloaded documents.
+- Desktop preferences and application configurations.
+- Browser profiles, cookies and website storage.
+- Network configuration changes.
+- Supported additional application installations.
+
+Persistence does not guarantee that third-party websites
+will preserve authenticated sessions indefinitely.
+
+### USB Preparation
+
+The scripts/prepare-persistent-usb.py utility prepares
+persistent storage on a freshly flashed compatible
+CatyOS USB drive.
+
+The utility calculates unused disk capacity dynamically,
+preserves the existing boot partition entries and creates
+a dedicated ext4 filesystem for the writable layer.
+
+It requires explicit device selection and confirmation,
+rejects mounted devices and checks the supplied ISO
+against the flashed media.
+
+The current implementation targets CatyOS hybrid MBR
+images with 512-byte logical sectors.
+
+A minimum of 1 GiB of unused storage is required.
+A 16 GB or larger USB is recommended for regular
+desktop usage.
+
+After flashing the ISO, run the utility from a Linux host:
+
+    sudo ./scripts/prepare-persistent-usb.py \
+        /path/to/catyos.iso /dev/sdX
+
+Replace /dev/sdX with the correct unmounted USB disk.
+
+Select Start CatyOS (Persistent USB) from the GRUB
+boot menu after preparing the storage partition.
+
+### Adaptive Memory Management
+
+CatyOS uses zram-generator and systemd to configure
+compressed swap in system memory.
+
+The logical ZRAM capacity is calculated using:
+
+    min(ram / 2, 4096)
+
+This provides adaptive swap capacity according to the
+available physical memory, with a maximum of 4096 MiB.
+
+ZRAM consumes physical memory dynamically as compressed
+pages are stored. A dedicated USB swap partition is not
+created by the persistent USB preparation utility.
+
+### Processor and Resource Management
+
+CatyOS retains the native Linux CPU scheduler and
+KDE power-management integration.
+
+All available processor cores and logical threads remain
+accessible to applications. No artificial CPU quotas,
+fixed core assignments or forced performance governors
+are introduced.
+
+### Storage-Efficient Logging
+
+Systemd journald is configured with bounded persistent
+and runtime journal storage.
+
+- Persistent journal target: 64 MiB.
+- Runtime journal target: 32 MiB.
+- Persistent free-space threshold: 512 MiB.
+- Journal compression enabled.
+
+These settings reduce unnecessary log accumulation while
+preserving diagnostic information. They are journal
+management limits rather than filesystem quotas.
+
+### Application Selection
+
+The default ISO prioritizes general-purpose desktop
+applications and essential hardware support.
+
+Specialized recording, duplicate multimedia, alternative
+installation and disk-imaging applications may be excluded
+when they are not required by the system configuration.
+
+The authoritative default package selection is maintained
+in profile/packages.x86_64.
+
+### Browser Configuration
+
+Firefox retains its standard security and privacy
+behaviour.
+
+CatyOS configures its project homepage without enforcing
+website session deletion or modifying authentication
+behaviour.
+
+### Current Implementation Boundaries
+
+Persistent storage is not encrypted by default.
+
+The portable environment should not be treated as a
+substitute for a continuously upgraded, fully installed
+Arch Linux system.
+
+Reflashing the USB may destroy persistent data.
+Automatic migration between ISO builds is not implemented.
+
+Native persistence and its runtime behaviour require
+acceptance testing on actual USB hardware before being
+considered production-ready.

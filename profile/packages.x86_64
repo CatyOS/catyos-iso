@@ -1,7 +1,6 @@
 alsa-utils
 amd-ucode
 arch-install-scripts
-archinstall
 b43-fwcutter
 base
 bcachefs-tools
@@ -9,7 +8,6 @@ bind
 bolt
 brltty
 btrfs-progs
-cloud-init
 cryptsetup
 ddrescue
 dhcpcd
@@ -117,7 +115,6 @@ xl2tpd
 zsh
 
 # CatyOS - KDE Desktop
-plasma-meta
 sddm
 dolphin
 konsole
@@ -217,3 +214,53 @@ kwallet
 
 # Adaptive memory management
 zram-generator
+
+# Curated KDE Plasma components
+aurorae
+breeze
+breeze-gtk
+discover
+drkonqi
+flatpak-kcm
+kactivitymanagerd
+kde-cli-tools
+kde-gtk-config
+kdecoration
+kdeplasma-addons
+kglobalacceld
+kinfocenter
+kmenuedit
+knighttime
+kpipewire
+kscreen
+kscreenlocker
+ksshaskpass
+ksystemstats
+kwayland
+kwin
+kwrited
+layer-shell-qt
+libkscreen
+libksysguard
+libplasma
+milou
+ocean-sound-theme
+plasma-activities
+plasma-activities-stats
+plasma-browser-integration
+plasma-desktop
+plasma-disks
+plasma-firewall
+plasma-integration
+plasma-keyboard
+plasma-systemmonitor
+plasma-thunderbolt
+plasma-vault
+plasma-workspace
+polkit-kde-agent
+powerdevil
+print-manager
+spectacle
+systemsettings
+union
+xdg-desktop-portal-kde

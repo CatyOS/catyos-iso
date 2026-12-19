@@ -6,6 +6,5 @@ CatyOS is an Arch Linux-based distribution with KDE Plasma.
   * KDE Plasma on Wayland starts automatically.
   * Wi-Fi: use the NetworkManager applet in the system tray, or `nmcli`.
   * Bluetooth: use the Bluetooth applet, or `bluetoothctl`.
-  * Installer: run `archinstall` from a terminal.
 
 Project: https://github.com/CatyOS

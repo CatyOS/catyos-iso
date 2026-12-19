@@ -274,6 +274,14 @@ bash "$PROJECT_ROOT/scripts/prepare-config.sh" \
 
 test -s "$SESSION/pacman.conf"
 
+echo "[STAGE] ISO dependency preflight"
+
+bash "$PROJECT_ROOT/scripts/validate-iso-dependencies.sh" \
+    "$SESSION/pacman.conf" \
+    "$REPO_DIR" \
+    "$PROJECT_ROOT/profile/packages.x86_64"
+
+
 test ! -e "$SESSION/work"
 test ! -L "$SESSION/work"
 

@@ -31,7 +31,7 @@ def output(*args):
 
 def inspect_disk(device):
     data = json.loads(output(
-        "lsblk", "--json", "-o",
+        "lsblk", "--json", "--tree", "-o",
         "PATH,TYPE,TRAN,MOUNTPOINTS", device
     ))["blockdevices"][0]
 

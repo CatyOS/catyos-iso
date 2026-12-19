@@ -1,31 +1,74 @@
 #!/usr/bin/env bash
 
-set -euo pipefail
+set -Eeuo pipefail
 
-CONFIG="$1"
-REPO="$2"
-MANIFEST="$3"
+trap 'echo "ERROR: Dependency validation failed at line $LINENO" >&2' ERR
 
-TMP=$(mktemp -d /tmp/catyos-preflight.XXXXXX)
-trap 'rm -rf -- "$TMP"' EXIT
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+SESSION_DIR=""
+
+for ARG in "$@"; do
+
+    if [[ -d "$ARG" && -s "$ARG/pacman.conf" ]]; then
+        SESSION_DIR="$ARG"
+        break
+    fi
+
+    if [[ -f "$ARG" && "$(basename "$ARG")" = pacman.conf ]]; then
+        SESSION_DIR="$(dirname "$ARG")"
+        break
+    fi
+
+done
+
+if [[ -z "$SESSION_DIR" ]]; then
+    echo "ERROR: Prepared ISO session configuration not found."
+    exit 1
+fi
+
+source "$PROJECT_ROOT/scripts/iso-session-manager.sh"
+
+catyos_validate_iso_session "$PROJECT_ROOT" "$SESSION_DIR"
+
+CONFIG="$SESSION_DIR/pacman.conf"
+
+MANIFEST="$PROJECT_ROOT/profile/packages.x86_64"
+
+test -s "$CONFIG"
+test -s "$MANIFEST"
 
 echo "===== VALIDATING ISO DEPENDENCIES ====="
 
-mkdir -p "$TMP/root" "$TMP/db/local" "$TMP/db/sync"
+awk '
+    /^\[/ { active = ($0 == "[catyos]") }
+    active && /^SigLevel[[:space:]]*=/ {
+        if ($0 ~ /Required/ && $0 ~ /TrustedOnly/) {
+            valid = 1
+        }
+    }
+    END { exit !valid }
+' "$CONFIG"
 
-for repo in core extra; do
-    cp -L "/var/lib/pacman/sync/$repo.db" "$TMP/db/sync/"
+echo "PASS: Required trusted signatures retained."
 
-    if test -f "/var/lib/pacman/sync/$repo.db.sig"; then
-        cp -L "/var/lib/pacman/sync/$repo.db.sig" "$TMP/db/sync/"
-    fi
-done
+TMP="$(mktemp -d)"
 
-test -s "$REPO/catyos.db"
-test -s "$REPO/catyos.db.sig"
+trap 'rm -rf -- "$TMP"' EXIT
 
-cp -L "$REPO/catyos.db" "$TMP/db/sync/"
-cp -L "$REPO/catyos.db.sig" "$TMP/db/sync/"
+mkdir -p "$TMP/root" "$TMP/db"
+
+PACMAN=(
+    pacman
+    --config "$CONFIG"
+    --root "$TMP/root"
+    --dbpath "$TMP/db"
+    --logfile "$TMP/pacman.log"
+)
+
+echo "===== SYNCHRONIZING APPROVED REPOSITORIES ====="
+
+"${PACMAN[@]}" -Sy --noconfirm
 
 mapfile -t PACKAGES < <(
     awk '
@@ -34,19 +77,41 @@ mapfile -t PACKAGES < <(
     ' "$MANIFEST"
 )
 
-echo "Requested packages: ${#PACKAGES[@]}"
+echo "===== RESOLVING COMPLETE PACKAGE MANIFEST ====="
 
-pacman \
-    --config "$CONFIG" \
-    --root "$TMP/root" \
-    --dbpath "$TMP/db" \
+"${PACMAN[@]}" \
     -Sp \
     --noconfirm \
     --print-format '%n' \
-    "${PACKAGES[@]}" > "$TMP/resolved-packages.txt"
+    "${PACKAGES[@]}" > "$TMP/resolved.txt"
 
-echo "Resolved package entries: $(wc -l < "$TMP/resolved-packages.txt")"
+for PACKAGE in \
+    plasma-desktop \
+    plasma-workspace \
+    firefox \
+    zram-generator \
+    calamares \
+    github-cli \
+    flatpak
+do
+    grep -Fxq "$PACKAGE" "$TMP/resolved.txt"
 
-grep -Fxq zram-generator "$TMP/resolved-packages.txt"
+    echo "PASS: $PACKAGE"
+done
 
-echo "===== ISO DEPENDENCY VALIDATION PASSED ====="
+for PACKAGE in \
+    cloud-init \
+    archinstall \
+    plasma-meta \
+    github-desktop-bin \
+    ttf-jetbrains-mono-nerd
+do
+    if grep -Fxq "$PACKAGE" "$TMP/resolved.txt"; then
+        echo "ERROR: Excluded package resolved: $PACKAGE"
+        exit 1
+    fi
+done
+
+echo "Resolved packages: $(wc -l < "$TMP/resolved.txt")"
+
+echo "===== ISO DEPENDENCY PREFLIGHT PASSED ====="

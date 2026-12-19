@@ -515,3 +515,23 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting changes. Report issues
 ## Licensing and upstream projects
 
 CatyOS integrates software from Arch Linux, KDE and other upstream projects. Individual components and artwork retain their applicable licenses and attribution. Package recipes and accompanying license notices document component-specific terms.
+
+<!-- catyos-portable-desktop:start -->
+
+## Portable Desktop Experience
+
+CatyOS provides a KDE Plasma desktop that can run directly
+from bootable USB media.
+
+Persistent USB mode is designed to preserve personal files,
+application data and desktop settings across restarts without
+requiring installation on an internal drive.
+
+The live environment includes essential desktop applications,
+adaptive compressed memory management and virtualization support.
+
+Persistent USB functionality is undergoing hardware validation.
+
+See [allaboutiso.readme](allaboutiso.readme) for technical details.
+
+<!-- catyos-portable-desktop:end -->

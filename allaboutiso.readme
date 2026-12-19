@@ -765,3 +765,72 @@ Automatic migration between ISO builds is not implemented.
 Native persistence and its runtime behaviour require
 acceptance testing on actual USB hardware before being
 considered production-ready.
+
+<!-- catyos-live-optimization:start -->
+
+## Portable Desktop Optimization
+
+### Persistent Storage
+
+CatyOS uses a compressed read-only base filesystem and
+an ext4-backed OverlayFS writable layer for persistent USB mode.
+
+Version-specific writable directories isolate persistence
+between different ISO builds.
+
+### Resource Management
+
+Adaptive compressed swap is configured through zram-generator.
+
+The zram capacity is half of available physical memory,
+capped at 4 GiB, with a swap priority of 100.
+
+Linux manages CPU scheduling and processor availability natively.
+
+System journal retention is bounded to reduce unnecessary
+storage consumption on portable media.
+
+### Application Selection
+
+Git and GitHub CLI remain available for development workflows.
+GitHub Desktop is excluded from the direct package manifest.
+
+Flatpak remains available as an optional application
+distribution mechanism.
+
+### Font Configuration
+
+The bundled JetBrains Mono Nerd Font collection has been removed
+from the direct ISO package manifest.
+
+Fastfetch uses standard text labels while preserving CatyOS
+branding, eliminating the need for specialized icon fonts.
+
+Final terminal font rendering is verified during desktop testing.
+
+### Virtualization
+
+CatyOS retains integration packages for:
+
+- Microsoft Hyper-V
+- VMware
+- Oracle VirtualBox
+- QEMU/KVM
+
+### Browser Profiles
+
+Persistent storage is designed to retain Firefox profiles,
+application data and preferences across restarts.
+
+Continuous WhatsApp Web session reliability requires
+independent runtime verification.
+
+### Validation
+
+Eight simulated USB preparation tests and six OverlayFS
+persistence tests passed during development.
+
+Physical USB boot, persistent desktop sessions and application
+compatibility remain final release acceptance tasks.
+
+<!-- catyos-live-optimization:end -->

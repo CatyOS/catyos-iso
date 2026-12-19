@@ -9,7 +9,6 @@ bind
 bolt
 brltty
 btrfs-progs
-clonezilla
 cloud-init
 cryptsetup
 darkhttpd
@@ -83,9 +82,7 @@ openconnect
 openpgp-card-tools
 openssh
 openvpn
-partclone
 parted
-partimage
 pcsclite
 ppp
 pptpclient
@@ -223,16 +220,9 @@ catyos-help-center
 catyos-catrunner
 
 # CatyOS workstation applications
-obs-studio
 github-cli
 libreoffice-still
-vlc
-vlc-plugins-base
-vlc-plugins-video-output
-vlc-plugin-ffmpeg
-vlc-plugin-pulse
 kwallet
-github-desktop-bin
 
 # Adaptive memory management
 zram-generator

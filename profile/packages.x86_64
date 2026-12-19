@@ -233,3 +233,6 @@ vlc-plugin-ffmpeg
 vlc-plugin-pulse
 kwallet
 github-desktop-bin
+
+# Adaptive memory management
+zram-generator

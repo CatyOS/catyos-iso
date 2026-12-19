@@ -36,6 +36,15 @@ test ! -L "$BUILD_DIR/pacman.conf" || exit 1
 
 mkdir -p "$BUILD_DIR"
 
+
+# Require a signed authoritative repository database.
+if [[ ! -s "$REPO_DIR/catyos.db.sig" ]]; then
+    echo "ERROR: CatyOS repository database signature is missing." >&2
+    echo "The ISO builder requires a production-signed repository." >&2
+    echo "Run ./publish.sh --production from catyos-packages." >&2
+    exit 1
+fi
+
 if [[ ! -s "$REPO_DIR/catyos.db" ]]; then
     echo "ERROR: CatyOS repository database not found."
     exit 1

@@ -1,3 +1,11 @@
+
+# CatyOS menu-aligned boot console
+terminal-left: "8%"
+terminal-top: "15%"
+terminal-width: "45%"
+terminal-height: "68%"
+terminal-border: "0"
+
 title-text: ""
 desktop-color: "#000000"
 terminal-font: "Unifont Regular 16"

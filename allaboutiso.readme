@@ -834,3 +834,252 @@ Physical USB boot, persistent desktop sessions and application
 compatibility remain final release acceptance tasks.
 
 <!-- catyos-live-optimization:end -->
+
+<!-- CATYOS-PORTABLE-ARCHITECTURE-START -->
+## Portable Desktop Architecture
+
+CatyOS is designed around an Arch Linux foundation
+with KDE Plasma and a customized live environment.
+
+The portable desktop implementation extends the
+traditional live ISO model by providing an option
+for disk-backed persistence without requiring an
+installation on the computer's internal storage.
+
+### Live USB Persistence
+
+The operating system uses a compressed, read-only
+SquashFS root filesystem.
+
+A writable overlay provides the storage layer for
+changes made during a live session.
+
+Two operating modes are supported by the live
+architecture:
+
+- Standard live mode uses temporary writable storage.
+- Persistent USB mode uses a dedicated writable
+  filesystem on the USB device.
+
+Persistent storage uses an ext4 partition labelled
+CATYOS_PERSIST.
+
+The persistent boot configuration identifies this
+partition using Archiso kernel parameters and
+maintains a separate writable overlay directory
+associated with the ISO identity.
+
+This architecture is intended to preserve:
+
+- User documents and downloaded files.
+- Application settings.
+- Desktop preferences.
+- Browser profiles.
+- Installed applications and their configuration,
+  subject to available storage and package compatibility.
+
+Changes are stored in the writable overlay rather
+than modifying the compressed base filesystem.
+
+Application sessions and third-party authentication
+remain subject to application-specific behaviour.
+
+### Hybrid ISO and USB Partition Layout
+
+CatyOS uses a hybrid bootable ISO layout compatible
+with its supported BIOS and UEFI boot paths.
+
+A prepared persistent USB contains:
+
+| Partition | Filesystem | Purpose |
+|-----------|------------|---------|
+| ISO partition | ISO9660 | Read-only operating system |
+| EFI partition | FAT | UEFI boot infrastructure |
+| Persistence partition | ext4 | Writable operating system changes |
+
+The persistence partition is created in the unused
+space following the complete ISO image.
+
+Partition boundaries are aligned to improve storage
+compatibility. Existing boot partition entries must
+be preserved.
+
+Hybrid ISO images may contain auxiliary GPT metadata
+alongside an MBR partition table. Persistence tools
+must determine the effective partition layout rather
+than rejecting an image based solely on GPT signature
+bytes.
+
+Partition-table metadata must also be distinguished
+from existing filesystem signatures when preparing
+persistent storage.
+
+The USB preparation process must verify the target
+device, available capacity, partition geometry and
+filesystem before use.
+
+### Memory and CPU Management
+
+CatyOS uses Linux kernel resource management rather
+than applying arbitrary CPU or memory restrictions
+to desktop applications.
+
+The live environment uses:
+
+- Adaptive ZRAM swap through zram-generator.
+- Compressed memory-backed swap.
+- Kernel-managed CPU scheduling.
+- Dynamic memory allocation.
+- Direct USB-backed access to the compressed ISO.
+
+ZRAM helps reduce memory pressure without requiring
+a conventional swap partition on the USB device.
+
+CPU cores remain available to the operating system
+and its applications according to the normal Linux
+scheduler.
+
+Build-container resource limits are independent of
+the resource management policies used by the
+running CatyOS desktop.
+
+### Storage Efficiency
+
+The live system avoids unnecessary storage overhead
+through:
+
+- XZ-compressed SquashFS.
+- USB-backed persistence instead of copying the
+  complete system into RAM.
+- Compressed system journals.
+- Bounded journal storage.
+- Selective installation of desktop components.
+
+Systemd-journald uses automatic storage selection.
+
+Persistent journal usage is configured with a 64 MiB
+maximum and a 512 MiB free-space preservation
+threshold. Runtime journal usage is limited to
+32 MiB.
+
+Actual available persistent storage depends on USB
+capacity, ISO size and filesystem overhead.
+
+### Desktop Package Selection
+
+CatyOS uses a selective KDE Plasma package manifest
+instead of relying entirely on plasma-meta.
+
+The desktop retains the components required for
+the graphical session, system settings, networking,
+audio and everyday application use.
+
+The package selection excludes unnecessary
+provisioning tools and duplicate applications.
+
+Notable decisions include:
+
+- Retaining Git and GitHub CLI.
+- Removing bundled GitHub Desktop.
+- Removing Cloud-init from the desktop image.
+- Removing the redundant Archinstall installer.
+- Retaining Calamares as the graphical installer.
+- Retaining Flatpak as an optional application
+  distribution mechanism.
+- Retaining hardware firmware and compatibility
+  components.
+
+Virtual machine integration remains available for
+Hyper-V, VMware, VirtualBox and QEMU.
+
+### Fonts and Terminal Configuration
+
+CatyOS no longer requires the bundled JetBrains
+Mono Nerd Font collection.
+
+Konsole uses standard terminal font configuration.
+
+Fastfetch uses readable text labels instead of
+requiring Nerd Font-specific glyphs.
+
+The official CatyOS Fastfetch artwork and system
+identity remain part of the desktop experience.
+
+This reduces unnecessary bundled font storage
+and avoids missing-glyph issues.
+
+### Graphical Boot Experience
+
+GRUB provides the initial boot selection interface,
+while Plymouth provides the graphical startup
+experience during kernel and system initialization.
+
+The GRUB theme uses controlled terminal geometry
+to reduce visual overlap during the transition
+from the boot menu to kernel initialization.
+
+The original CatyOS artwork, selection styling
+and boot interface are preserved.
+
+Safe graphics and troubleshooting paths remain
+available.
+
+A completely seamless transition cannot be
+guaranteed across every firmware, GPU and display
+configuration.
+
+### Build and Repository Integrity
+
+CatyOS maintains separate package compilation,
+repository publication and ISO generation stages.
+
+Custom packages are compiled using PKGBUILDs and
+containerized Arch Linux build environments.
+
+Package source checksums and package metadata must
+remain synchronized.
+
+Package compilation produces candidate artifacts,
+which are published through the repository
+management infrastructure.
+
+ISO generation uses an approved repository
+snapshot and performs dependency validation
+before filesystem construction.
+
+Repositories requiring database signatures must
+provide valid signatures alongside their package
+databases.
+
+Package and repository signature requirements
+must not be disabled to bypass build failures.
+
+### Build and Release Size
+
+The optimized December 2026 live ISO is
+approximately 2.71 GiB, or 2.91 GB.
+
+Compared with the preceding approximately 3.18 GiB
+build, this reduces ISO size by approximately
+14.7 percent.
+
+The reduction comes from package selection,
+removal of unnecessary applications and fonts,
+and continued use of compressed filesystem images.
+
+### Current Validation Status
+
+ISO generation and persistent USB preparation
+have completed successfully.
+
+Physical hardware testing is required to confirm
+persistence across reboots, application behaviour,
+browser session continuity and resource usage.
+
+The graphical installer remains under development.
+
+Portable desktop support should not be interpreted
+as a guarantee that every application, hardware
+configuration or system upgrade will work on
+every USB device.
+<!-- CATYOS-PORTABLE-ARCHITECTURE-END -->

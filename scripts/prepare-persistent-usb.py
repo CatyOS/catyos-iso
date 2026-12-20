@@ -111,8 +111,50 @@ mbr = head[:512]
 if mbr[510:512] != b"\x55\xaa":
     fail("Invalid MBR signature.")
 
+# Reject protective MBRs used by native GPT disks.
+if any(mbr[offset + 4] == 0xEE for offset in (446, 462, 478, 494)):
+    fail("Native GPT partition tables are not supported.")
+
+# Hybrid ISO images may contain auxiliary GPT metadata.
+# Determine the actual partition layout independently.
+tables = []
+
+for candidate in (str(iso), device):
+    try:
+        table = json.loads(
+            output("sfdisk", "--json", candidate)
+        )["partitiontable"]
+    except (subprocess.CalledProcessError, json.JSONDecodeError, KeyError):
+        fail(f"Cannot determine partition table: {candidate}")
+
+    if table.get("label") != "dos":
+        fail(f"Unsupported partition table: {candidate}")
+
+    if table.get("sectorsize") != SECTOR_SIZE:
+        fail(f"Unsupported sector size: {candidate}")
+
+    partitions = table.get("partitions", [])
+
+    if len(partitions) != 2:
+        fail(f"Unexpected partition count: {candidate}")
+
+    tables.append([
+        (
+            partition["start"],
+            partition["size"],
+            partition["type"].lower(),
+            partition.get("bootable", False)
+        )
+        for partition in partitions
+    ])
+
+if tables[0] != tables[1]:
+    fail("USB partition layout does not match the ISO.")
+
 if head[512:520] == b"EFI PART":
-    fail("GPT images are not supported by this utility.")
+    print("PASS: CatyOS hybrid MBR with auxiliary GPT metadata.")
+else:
+    print("PASS: CatyOS MBR partition layout.")
 
 if head[32769:32774] != b"CD001":
     fail("ISO9660 signature not found.")
@@ -201,13 +243,51 @@ if int((sysfs / "start").read_text()) != start:
 if int((sysfs / "size").read_text()) != length:
     fail("Unexpected partition size.")
 
+def has_storage_signature(returncode, probe_output):
+    if returncode == 2:
+        return False
+
+    if returncode == 8:
+        return True
+
+    if returncode != 0:
+        fail(f"Filesystem detection failed: exit {returncode}.")
+
+    tags = set()
+
+    for line in probe_output.splitlines():
+        if not line.strip():
+            continue
+
+        key, separator, value = line.partition("=")
+
+        if not separator:
+            fail("Unexpected filesystem probe output.")
+
+        tags.add(key)
+
+    if not tags:
+        fail("Empty successful filesystem probe.")
+
+    # Partition-entry metadata is not a filesystem signature.
+    return any(
+        key != "DEVNAME" and not key.startswith("PART_ENTRY_")
+        for key in tags
+    )
+
+
 signature = subprocess.run(
-    ["blkid", "-p", partition],
-    capture_output=True
+    ["blkid", "--probe", "--output", "export", partition],
+    capture_output=True,
+    text=True
 )
 
-if signature.returncode != 2:
-    fail("Existing filesystem signature or detection error.")
+if has_storage_signature(signature.returncode, signature.stdout):
+    run("wipefs", "--no-act", partition)
+    fail("Existing storage signature detected. Manual review required.")
+
+print("PASS: No existing filesystem signature.")
+
 
 print("\n===== CREATING PERSISTENT FILESYSTEM =====")
 
